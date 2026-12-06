@@ -43,7 +43,7 @@ git clone https://github.com/barryxinpaul/payshare.git
 ## 2. Create the Supabase project
 
 1. Go to supabase.com, open **New project**, and pick the region closest to you (e.g. *East US* or *Canada Central*). Save the database password somewhere.
-2. When it's ready, open **SQL Editor → New query**, paste in all of `supabase/schema.sql`, and click **Run**. It should say *Success*.
+2. When it’s ready, open **SQL Editor → New query**, paste in all of `supabase/schema.sql`, and click **Run**. It should say *Success*. (If you ran an older copy of the schema and get “permission denied” errors, run `supabase/grants.sql` the same way.)
 3. Open **Project Settings → API** and copy:
    - **Project URL** (`https://xxxx.supabase.co`)
    - **anon public** key

@@ -40,7 +40,7 @@ create table public.groups (
   color text not null default 'sand',
   default_currency text not null default 'CAD',
   simplify_debts boolean not null default true,
-  invite_code text not null unique default encode(gen_random_bytes(6), 'hex'),
+  invite_code text not null unique default left(replace(gen_random_uuid()::text, '-', ''), 12),
   created_by uuid not null references public.profiles(id),
   created_at timestamptz not null default now()
 );
@@ -103,7 +103,7 @@ $$;
 -- Swap the invite code (kills the old link)
 create or replace function public.reset_invite(g uuid)
 returns text language plpgsql security definer set search_path = public as $$
-declare c text := encode(gen_random_bytes(6), 'hex');
+declare c text := left(replace(gen_random_uuid()::text, '-', ''), 12);
 begin
   if not is_member(g) then raise exception 'Not a member'; end if;
   update groups set invite_code = c where id = g;
@@ -340,3 +340,23 @@ create policy "members upload receipts" on storage.objects for insert
   with check (bucket_id = 'receipts' and public.is_member(((storage.foldername(name))[1])::uuid));
 create policy "members delete receipts" on storage.objects for delete
   using (bucket_id = 'receipts' and public.is_member(((storage.foldername(name))[1])::uuid));
+
+-- ───────────────────────── Access grants ─────────────────────────
+
+grant usage on schema public to anon, authenticated;
+
+grant select, update            on public.profiles       to authenticated;
+grant select, insert, update, delete on public.groups    to authenticated;
+grant select, delete            on public.group_members  to authenticated;
+grant select, delete            on public.expenses       to authenticated;
+grant select                    on public.expense_splits to authenticated;
+grant select, insert, delete    on public.payments       to authenticated;
+grant select, insert, delete    on public.comments       to authenticated;
+grant select                    on public.activity       to authenticated;
+
+grant execute on function public.is_member(uuid)       to authenticated;
+grant execute on function public.shares_group(uuid)    to authenticated;
+grant execute on function public.join_group(text)      to authenticated;
+grant execute on function public.reset_invite(uuid)    to authenticated;
+grant execute on function public.preview_invite(text)  to anon, authenticated;
+grant execute on function public.save_expense(uuid, uuid, text, numeric, text, uuid, date, text, text, jsonb, text, text, jsonb) to authenticated;
