@@ -146,6 +146,7 @@ const paths: Record<string, string> = {
   check: 'm5 12.5 4.5 4.5L19 7.5',
   x: 'M6 6l12 12M18 6 6 18',
   send: 'M5 12h14M13 6l6 6-6 6',
+  archive: 'M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4',
 };
 export function Icon({ name, size = 22, className = '', stroke = 1.8 }: { name: keyof typeof paths | string; size?: number; className?: string; stroke?: number }) {
   return (

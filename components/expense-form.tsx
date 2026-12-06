@@ -35,7 +35,7 @@ function ExpenseForm({ initialGroupId, editing, onClose }: { initialGroupId?: st
   const toast = useToast();
   const sb = supabaseBrowser();
 
-  const [groupId, setGroupId] = useState(editing?.group_id ?? initialGroupId ?? groups[0]?.id ?? '');
+  const [groupId, setGroupId] = useState(editing?.group_id ?? initialGroupId ?? groups.find((g) => !g.archived)?.id ?? groups[0]?.id ?? '');
   const group: Group | undefined = groups.find((g) => g.id === groupId);
   const members = group?.members ?? [];
   const meta: SplitMeta = editing?.split_meta ?? {};
@@ -152,7 +152,7 @@ function ExpenseForm({ initialGroupId, editing, onClose }: { initialGroupId?: st
       <div className="flex items-center gap-2 py-2">
         <span className="caption">In</span>
         <div className="flex gap-2 overflow-x-auto no-scrollbar">
-          {(editing ? groups.filter((g) => g.id === groupId) : groups).map((g) => (
+          {(editing ? groups.filter((g) => g.id === groupId) : groups.filter((g) => !g.archived || g.id === groupId)).map((g) => (
             <button key={g.id} type="button" onClick={() => setGroupId(g.id)}
               className={`shrink-0 flex items-center gap-1.5 h-8 pl-1 pr-3 rounded-full text-[14px] font-medium border transition ${g.id === groupId ? 'bg-white border-ink/15 shadow-sm' : 'border-transparent text-ink/60'}`}>
               <span className={`w-6 h-6 rounded-full grid place-items-center text-[12px] ${coverClass[g.color]}`}>{g.emoji}</span>{g.name}

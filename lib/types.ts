@@ -11,6 +11,8 @@ export type Group = {
   created_by: string;
   created_at: string;
   members: Profile[];
+  /** Archived by the current user (hidden from their Home and sidebar) */
+  archived: boolean;
 };
 
 export type Split = { user_id: string; owed: number };

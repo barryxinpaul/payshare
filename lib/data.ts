@@ -3,16 +3,17 @@ import type { Activity, Expense, Group, Payment, Profile } from './types';
 
 type Row = Record<string, any>;
 
-function mapGroup(g: Row): Group {
+function mapGroup(g: Row, myId: string): Group {
+  const archived = !!(g.group_members ?? []).find((m: Row) => m.user_id === myId)?.archived_at;
   const members: Profile[] = (g.group_members ?? [])
     .map((m: Row) => m.profiles)
     .filter(Boolean)
     .sort((a: Profile, b: Profile) => a.full_name.localeCompare(b.full_name));
   const { group_members, ...rest } = g;
-  return { ...(rest as Group), members };
+  return { ...(rest as Group), members, archived };
 }
 
-const GROUP_SELECT = '*, group_members(user_id, profiles(id, full_name, email, avatar_url))';
+const GROUP_SELECT = '*, group_members(user_id, archived_at, profiles(id, full_name, email, avatar_url))';
 const EXPENSE_SELECT = '*, expense_splits(user_id, owed)';
 
 function mapExpense(e: Row): Expense {
@@ -26,16 +27,16 @@ function mapExpense(e: Row): Expense {
 
 const mapPayment = (p: Row): Payment => ({ ...(p as Payment), amount: Number(p.amount) });
 
-export async function getMyGroups(sb: SupabaseClient): Promise<Group[]> {
+export async function getMyGroups(sb: SupabaseClient, myId: string): Promise<Group[]> {
   const { data, error } = await sb.from('groups').select(GROUP_SELECT).order('created_at', { ascending: false });
   if (error) throw error;
-  return (data ?? []).map(mapGroup);
+  return (data ?? []).map((g) => mapGroup(g, myId));
 }
 
-export async function getGroup(sb: SupabaseClient, id: string): Promise<Group | null> {
+export async function getGroup(sb: SupabaseClient, id: string, myId: string): Promise<Group | null> {
   const { data, error } = await sb.from('groups').select(GROUP_SELECT).eq('id', id).maybeSingle();
   if (error) throw error;
-  return data ? mapGroup(data) : null;
+  return data ? mapGroup(data, myId) : null;
 }
 
 /** Every expense and payment the user can see (all their groups), or one group's. */
@@ -121,3 +122,9 @@ export const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+
+/** Archive or unarchive a group for the signed-in user only. */
+export async function setArchived(sb: SupabaseClient, groupId: string, archived: boolean) {
+  const { error } = await sb.rpc('set_group_archived', { g: groupId, archived });
+  if (error) throw error;
+}

@@ -49,6 +49,7 @@ create table public.group_members (
   group_id uuid not null references public.groups(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
   joined_at timestamptz not null default now(),
+  archived_at timestamptz,   -- set when this member archives the group (hides it for them only)
   primary key (group_id, user_id)
 );
 
@@ -108,6 +109,15 @@ begin
   if not is_member(g) then raise exception 'Not a member'; end if;
   update groups set invite_code = c where id = g;
   return c;
+end $$;
+
+-- Archive or unarchive a group for the current user only
+create or replace function public.set_group_archived(g uuid, archived boolean)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  update group_members set archived_at = case when archived then now() else null end
+  where group_id = g and user_id = auth.uid();
+  if not found then raise exception 'Not a member of this group'; end if;
 end $$;
 
 -- ───────────────────────── Expenses ─────────────────────────
@@ -204,6 +214,8 @@ begin
     returning id into e;
     insert into activity (group_id, actor, kind, expense_id, summary, amount, currency)
     values (p_group, auth.uid(), 'expense_added', e, p_description, p_amount, p_currency);
+    -- a new expense brings an archived group back for everyone
+    update group_members set archived_at = null where group_id = p_group and archived_at is not null;
   else
     update expenses set description = p_description, amount = p_amount, currency = p_currency,
       paid_by = p_paid_by, spent_on = p_spent_on, category = p_category, split_type = p_split_type,
@@ -360,3 +372,4 @@ grant execute on function public.join_group(text)      to authenticated;
 grant execute on function public.reset_invite(uuid)    to authenticated;
 grant execute on function public.preview_invite(text)  to anon, authenticated;
 grant execute on function public.save_expense(uuid, uuid, text, numeric, text, uuid, date, text, text, jsonb, text, text, jsonb) to authenticated;
+grant execute on function public.set_group_archived(uuid, boolean) to authenticated;

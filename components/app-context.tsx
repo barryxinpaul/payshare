@@ -54,7 +54,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (authError || !user) { router.replace('/'); return; }
       const [{ data: profile }, gs, ledger] = await Promise.all([
         sb.from('profiles').select('id, full_name, email, avatar_url').eq('id', user.id).maybeSingle(),
-        getMyGroups(sb),
+        getMyGroups(sb, user.id),
         getLedger(sb),
       ]);
       setMe(profile ?? { id: user.id, full_name: user.user_metadata?.full_name ?? user.email ?? 'You', email: user.email ?? '', avatar_url: null });

@@ -7,7 +7,7 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 import { useApp } from '@/components/app-context';
 import { ActivityList } from '@/components/activity-list';
 import { Avatar, AvatarStack, Empty, Icon, Money, Segmented, Sheet, Spinner, Toggle, useToast } from '@/components/ui';
-import { firstName, getActivity } from '@/lib/data';
+import { firstName, getActivity, setArchived } from '@/lib/data';
 import { CURRENCIES, formatMoney, netBalances, toCents, type Debt } from '@/lib/money';
 import { COVERS, GROUP_EMOJI, categoryEmoji, coverClass, type Activity, type Expense, type Group, type Payment } from '@/lib/types';
 
@@ -20,7 +20,8 @@ type Tab = 'expenses' | 'balances' | 'activity';
 function GroupView() {
   const { id } = useParams<{ id: string }>();
   const params = useSearchParams();
-  const { me, groups, expenses, payments, debtsByGroup, loading, openComposer, openSettle } = useApp();
+  const { me, groups, expenses, payments, debtsByGroup, loading, openComposer, openSettle, refresh } = useApp();
+  const toast = useToast();
   const group = groups.find((g) => g.id === id);
   const [tab, setTab] = useState<Tab>('expenses');
   const [showInvite, setShowInvite] = useState(params.get('invite') === '1');
@@ -40,6 +41,16 @@ function GroupView() {
   return (
     <div className="lg:grid lg:grid-cols-[1fr_320px] lg:gap-8 lg:px-10 lg:pt-8">
       <div className="min-w-0">
+        {group.archived && (
+          <div className="flex items-center gap-3 bg-ink text-white px-5 py-3 lg:rounded-2xl lg:mb-3">
+            <Icon name="archive" size={20} />
+            <p className="flex-1 text-[14px]">You archived this group.</p>
+            <button className="h-8 px-3.5 rounded-full bg-white text-ink text-[13px] font-semibold shrink-0"
+              onClick={async () => { try { await setArchived(supabaseBrowser(), group.id, false); await refresh(); toast('Group unarchived'); } catch (e) { toast((e as Error).message); } }}>
+              Unarchive
+            </button>
+          </div>
+        )}
         {/* Cover */}
         <section className={`${coverClass[group.color]} lg:rounded-tile px-5 lg:px-8 pt-5 pb-6`}>
           <div className="flex items-center justify-between">
@@ -318,6 +329,18 @@ function SettingsSheet({ onClose, group }: { onClose: () => void; group: Group }
   }
   const owesOrOwed = (debtsByGroup.get(group.id) ?? []).some((d) => d.from === me.id || d.to === me.id);
 
+  async function toggleArchive() {
+    try {
+      await setArchived(sb, group.id, !group.archived);
+      await refresh();
+      toast(group.archived ? 'Group unarchived' : 'Group archived');
+      onClose();
+      if (!group.archived) router.push('/home');
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  }
+
   async function leave() {
     const { error } = await sb.from('group_members').delete().eq('group_id', group.id).eq('user_id', me.id);
     if (error) return toast(error.message);
@@ -365,6 +388,20 @@ function SettingsSheet({ onClose, group }: { onClose: () => void; group: Group }
           <Toggle on={simplify} onChange={setSimplify} label="Simplify debts" />
         </div>
       </div>
+
+      <div className="list mt-6">
+        <button className="list-row w-full" onClick={toggleArchive}>
+          <Icon name="archive" size={20} className="text-sub" />
+          <span className="flex-1 text-left">{group.archived ? 'Unarchive group' : 'Archive group'}</span>
+        </button>
+      </div>
+      <p className="caption px-1 mt-2">
+        {group.archived
+          ? 'Puts this group back on your Home.'
+          : owesOrOwed
+            ? 'Hides this group from your Home. You still have an open balance here, and it keeps counting in your totals.'
+            : 'Hides this group from your Home, just for you. It comes back if someone adds a new expense.'}
+      </p>
 
       <div className="list mt-6">
         <button className="list-row w-full text-owe" onClick={() => setConfirm('leave')}>Leave group</button>

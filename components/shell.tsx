@@ -41,7 +41,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/groups/new" aria-label="New group" className="text-sub hover:text-ink"><Icon name="plus" size={18} /></Link>
           </div>
           <div className="overflow-y-auto space-y-0.5">
-            {groups.map((g) => (
+            {groups.filter((g) => !g.archived || g.id === groupId).map((g) => (
               <Link key={g.id} href={`/groups/${g.id}`}
                 className={`flex items-center gap-3 h-10 px-2 rounded-xl text-[15px] ${groupId === g.id ? 'bg-white font-semibold shadow-sm' : 'text-ink/80 hover:bg-white/60'}`}>
                 <span className={`w-7 h-7 rounded-lg grid place-items-center text-[15px] ${coverClass[g.color]}`}>{g.emoji}</span>
@@ -49,6 +49,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </Link>
             ))}
             {groups.length === 0 && <p className="caption px-3">No groups yet.</p>}
+            {groups.some((g) => g.archived) && (
+              <Link href="/home#archived" className="flex items-center gap-3 h-9 px-3 text-[14px] text-sub hover:text-ink">
+                <Icon name="archive" size={18} /> Archived ({groups.filter((g) => g.archived).length})
+              </Link>
+            )}
           </div>
         </div>
       </aside>
