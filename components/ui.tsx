@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, createContext, useContext, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import type { Profile } from '@/lib/types';
 import { formatMoney, type Cents } from '@/lib/money';
 
@@ -163,5 +164,44 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
       className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors ${on ? 'bg-owed' : 'bg-hair'}`}>
       <span className={`absolute top-[2px] h-[27px] w-[27px] rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-[2px]'}`} />
     </button>
+  );
+}
+
+/** Centered confirmation dialog that sits above sheets. */
+export function ConfirmDialog({ open, title, body, confirmLabel, destructive = true, onConfirm, onCancel }: {
+  open: boolean; title: string; body: React.ReactNode; confirmLabel: string; destructive?: boolean;
+  onConfirm: () => Promise<void>; onCancel: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => { if (open) { setBusy(false); setError(''); } }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onCancel();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, busy, onCancel]);
+  if (!open) return null;
+  async function go() {
+    setBusy(true);
+    setError('');
+    try { await onConfirm(); } catch (e) { setError((e as Error).message || 'Something went wrong. Try again.'); setBusy(false); }
+  }
+  return createPortal(
+    <div className="fixed inset-0 z-[70] grid place-items-center px-6" role="alertdialog" aria-modal aria-label={title}>
+      <div className="absolute inset-0 bg-black/40 animate-fade" onClick={() => !busy && onCancel()} />
+      <div className="relative w-full max-w-sm bg-white rounded-sheet p-6 text-center shadow-sheet animate-pop">
+        <p className="text-[19px] font-semibold">{title}</p>
+        <div className="caption mt-2 text-[14px]">{body}</div>
+        {error && <p role="alert" className="mt-3 text-[14px] text-owe">{error}</p>}
+        <div className="flex gap-2 mt-5">
+          <button className="btn-soft flex-1" onClick={onCancel} disabled={busy}>Cancel</button>
+          <button className={`btn flex-1 text-white ${destructive ? 'bg-owe' : 'bg-ink'}`} onClick={go} disabled={busy}>
+            {busy ? 'Working…' : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }

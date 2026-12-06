@@ -6,7 +6,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { useApp } from '@/components/app-context';
 import { ActivityList } from '@/components/activity-list';
-import { Avatar, AvatarStack, Empty, Icon, Money, Segmented, Sheet, Spinner, Toggle, useToast } from '@/components/ui';
+import { Avatar, AvatarStack, ConfirmDialog, Empty, Icon, Money, Segmented, Sheet, Spinner, Toggle, useToast } from '@/components/ui';
 import { addMembers, cancelInvite, deleteGroup, firstName, getActivity, setArchived } from '@/lib/data';
 import { PeoplePicker, pickedCount, type Picked } from '@/components/people-picker';
 import { CURRENCIES, formatMoney, netBalances, toCents, type Debt } from '@/lib/money';
@@ -384,20 +384,16 @@ function SettingsSheet({ onClose, group }: { onClose: () => void; group: Group }
 
   async function leave() {
     const { error } = await sb.from('group_members').delete().eq('group_id', group.id).eq('user_id', me.id);
-    if (error) return toast(error.message);
-    await refresh();
+    if (error) throw error;
     router.push('/home');
+    await refresh();
     toast('You left the group');
   }
   async function remove() {
-    try {
-      await deleteGroup(sb, group.id);
-      router.push('/home');
-      await refresh();
-      toast('Group deleted');
-    } catch (e) {
-      toast((e as Error).message);
-    }
+    await deleteGroup(sb, group.id);
+    router.push('/home');
+    await refresh();
+    toast('Group deleted');
   }
 
   return (
@@ -454,20 +450,16 @@ function SettingsSheet({ onClose, group }: { onClose: () => void; group: Group }
       {group.created_by !== me.id && (
         <p className="caption px-1 mt-2">Only {group.members.some((m) => m.id === group.created_by) ? firstName(group.members.find((m) => m.id === group.created_by)) : 'the person who created it'} can delete this group.</p>
       )}
-      {confirm && (
-        <div className="mt-4 bg-white rounded-2xl p-4 animate-pop">
-          <p className="font-semibold">{confirm === 'leave' ? 'Leave this group?' : 'Delete this group for everyone?'}</p>
-          <p className="caption mt-1">
-            {confirm === 'leave'
-              ? owesOrOwed ? 'You still have an open balance here. It stays on the books for everyone else.' : 'You can rejoin later with the invite link.'
-              : `Deletes it for all ${group.members.length} members, along with every expense, payment, comment and receipt photo. This can’t be undone.`}
-          </p>
-          <div className="flex gap-2 mt-3">
-            <button className="btn-soft flex-1" onClick={() => setConfirm(null)}>Cancel</button>
-            <button className="btn flex-1 bg-owe text-white" onClick={confirm === 'leave' ? leave : remove}>{confirm === 'leave' ? 'Leave' : 'Delete'}</button>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={confirm !== null}
+        title={confirm === 'delete' ? `Delete ${group.name}?` : `Leave ${group.name}?`}
+        body={confirm === 'delete'
+          ? `This deletes it for all ${group.members.length} members, along with every expense, payment, comment and receipt photo. This can’t be undone.`
+          : owesOrOwed ? 'You still have an open balance here. It stays on the books for everyone else.' : 'You can rejoin later if someone adds you or sends the invite link.'}
+        confirmLabel={confirm === 'delete' ? 'Delete group' : 'Leave group'}
+        onConfirm={confirm === 'delete' ? remove : leave}
+        onCancel={() => setConfirm(null)}
+      />
     </Sheet>
   );
 }
