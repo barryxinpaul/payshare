@@ -46,19 +46,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [composer, setComposer] = useState<Composer>(null);
   const [settle, setSettle] = useState<Settle>(null);
 
+  const [loadError, setLoadError] = useState<string | null>(null);
+
   const refresh = useCallback(async () => {
-    const { data: { user } } = await sb.auth.getUser();
-    if (!user) { router.replace('/'); return; }
-    const [{ data: profile }, gs, ledger] = await Promise.all([
-      sb.from('profiles').select('id, full_name, email, avatar_url').eq('id', user.id).single(),
-      getMyGroups(sb),
-      getLedger(sb),
-    ]);
-    setMe(profile ?? { id: user.id, full_name: user.email ?? 'You', email: user.email ?? '', avatar_url: null });
-    setGroups(gs);
-    setExpenses(ledger.expenses);
-    setPayments(ledger.payments);
-    setLoading(false);
+    try {
+      const { data: { user }, error: authError } = await sb.auth.getUser();
+      if (authError || !user) { router.replace('/'); return; }
+      const [{ data: profile }, gs, ledger] = await Promise.all([
+        sb.from('profiles').select('id, full_name, email, avatar_url').eq('id', user.id).maybeSingle(),
+        getMyGroups(sb),
+        getLedger(sb),
+      ]);
+      setMe(profile ?? { id: user.id, full_name: user.user_metadata?.full_name ?? user.email ?? 'You', email: user.email ?? '', avatar_url: null });
+      setGroups(gs);
+      setExpenses(ledger.expenses);
+      setPayments(ledger.payments);
+      setLoadError(null);
+    } catch (e) {
+      const err = e as { message?: string; code?: string; hint?: string };
+      console.error('payshare load failed', e);
+      setLoadError([err.message ?? String(e), err.code && `(code ${err.code})`, err.hint].filter(Boolean).join(' '));
+    } finally {
+      setLoading(false);
+    }
   }, [sb, router]);
 
   useEffect(() => {
@@ -86,6 +96,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (me) m.set(me.id, me);
     return m;
   }, [groups, me]);
+
+  if (!me && loadError) {
+    const missingTables = /does not exist|schema cache|PGRST20|42P01/i.test(loadError);
+    return (
+      <div className="min-h-dvh grid place-items-center px-6">
+        <div className="max-w-md text-center">
+          <div className="text-[44px]">🔌</div>
+          <p className="mt-3 text-[17px] font-semibold">payshare couldn’t load your data</p>
+          <p className="caption mt-2">
+            {missingTables
+              ? 'The database tables are missing. Run supabase/schema.sql in the Supabase SQL Editor, then try again.'
+              : 'Check that the Supabase URL and key in Vercel are correct and the Supabase project isn’t paused.'}
+          </p>
+          <pre className="mt-4 text-left text-[12px] bg-white rounded-xl p-3 whitespace-pre-wrap break-words text-owe">{loadError}</pre>
+          <div className="mt-5 flex gap-2 justify-center">
+            <button className="btn-ink" onClick={() => { setLoading(true); refresh(); }}>Try again</button>
+            <button className="btn-soft" onClick={async () => { await sb.auth.signOut(); router.replace('/'); }}>Sign out</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!me) {
     return <div className="min-h-dvh grid place-items-center"><span className="h-6 w-6 rounded-full border-2 border-hair border-t-ink animate-spin" /></div>;
