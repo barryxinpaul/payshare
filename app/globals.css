@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+
+html, body { background: #F5F6F8; color: #1C1C1E; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  letter-spacing: -0.01em;
+}
+
+/* Amounts: rounded figures that line up in columns */
+.num { font-family: ui-rounded, "SF Pro Rounded", -apple-system, Nunito, system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+
+:focus-visible { outline: 3px solid rgba(10,132,255,.45); outline-offset: 2px; border-radius: 10px; }
+
+input, select, textarea { font: inherit; letter-spacing: inherit; }
+input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+.pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-5 h-11 text-[15px] font-semibold transition active:scale-[.98] disabled:opacity-40 disabled:active:scale-100; }
+  .btn-ink { @apply btn bg-ink text-white hover:bg-black; }
+  .btn-soft { @apply btn bg-fill text-ink hover:bg-hair; }
+  .btn-owed { @apply btn bg-owed text-white; }
+  .field { @apply w-full rounded-xl bg-fill px-4 h-12 text-[16px] outline-none placeholder:text-sub focus:bg-white focus:ring-2 focus:ring-ink/10; }
+  .list { @apply bg-white rounded-2xl overflow-hidden divide-y divide-hair; }
+  .list-row { @apply flex items-center gap-3 px-4 min-h-[56px] py-3; }
+  .caption { @apply text-[13px] text-sub; }
+  .section-title { @apply text-[13px] text-sub px-4 pb-2 pt-6; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

@@ -1,0 +1,342 @@
+-- payshare database schema
+-- Paste this whole file into Supabase → SQL Editor → New query → Run.
+-- Safe to run once on a fresh project.
+
+create extension if not exists pgcrypto;
+
+-- ───────────────────────── Profiles ─────────────────────────
+create table public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  full_name text not null default '',
+  email text not null default '',
+  avatar_url text,
+  created_at timestamptz not null default now()
+);
+
+-- Create a profile automatically when someone signs up (Google or magic link)
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, full_name, email, avatar_url)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)),
+    coalesce(new.email, ''),
+    new.raw_user_meta_data->>'avatar_url'
+  )
+  on conflict (id) do nothing;
+  return new;
+end $$;
+
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- ───────────────────────── Groups ─────────────────────────
+create table public.groups (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 1 and 60),
+  emoji text not null default '✨',
+  color text not null default 'sand',
+  default_currency text not null default 'CAD',
+  simplify_debts boolean not null default true,
+  invite_code text not null unique default encode(gen_random_bytes(6), 'hex'),
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now()
+);
+
+create table public.group_members (
+  group_id uuid not null references public.groups(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  joined_at timestamptz not null default now(),
+  primary key (group_id, user_id)
+);
+
+-- Membership check used by every policy. security definer avoids RLS recursion.
+create or replace function public.is_member(g uuid)
+returns boolean language sql security definer stable set search_path = public as $$
+  select exists (select 1 from group_members where group_id = g and user_id = auth.uid());
+$$;
+
+-- Two people share at least one group (lets you see a friend's profile)
+create or replace function public.shares_group(other uuid)
+returns boolean language sql security definer stable set search_path = public as $$
+  select exists (
+    select 1 from group_members a join group_members b on a.group_id = b.group_id
+    where a.user_id = auth.uid() and b.user_id = other
+  );
+$$;
+
+-- Creator becomes a member automatically
+create or replace function public.add_creator_as_member()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into group_members (group_id, user_id) values (new.id, new.created_by);
+  return new;
+end $$;
+
+create trigger on_group_created
+  after insert on public.groups
+  for each row execute function public.add_creator_as_member();
+
+-- Join a group with an invite code
+create or replace function public.join_group(code text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare g uuid;
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  select id into g from groups where invite_code = code;
+  if g is null then raise exception 'Invite link is invalid or expired'; end if;
+  insert into group_members (group_id, user_id) values (g, auth.uid())
+  on conflict do nothing;
+  return g;
+end $$;
+
+-- Preview a group from its invite code before joining (name + emoji only)
+create or replace function public.preview_invite(code text)
+returns table (id uuid, name text, emoji text, color text, member_count bigint)
+language sql security definer stable set search_path = public as $$
+  select g.id, g.name, g.emoji, g.color, (select count(*) from group_members m where m.group_id = g.id)
+  from groups g where g.invite_code = code;
+$$;
+
+-- Swap the invite code (kills the old link)
+create or replace function public.reset_invite(g uuid)
+returns text language plpgsql security definer set search_path = public as $$
+declare c text := encode(gen_random_bytes(6), 'hex');
+begin
+  if not is_member(g) then raise exception 'Not a member'; end if;
+  update groups set invite_code = c where id = g;
+  return c;
+end $$;
+
+-- ───────────────────────── Expenses ─────────────────────────
+create table public.expenses (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references public.groups(id) on delete cascade,
+  description text not null check (char_length(description) between 1 and 120),
+  amount numeric(12,2) not null check (amount > 0),
+  currency text not null default 'CAD',
+  paid_by uuid not null references public.profiles(id),
+  spent_on date not null default current_date,
+  category text not null default 'general',
+  split_type text not null default 'equal' check (split_type in ('equal','exact','percent','shares','itemized')),
+  split_meta jsonb,          -- percentages, shares or receipt items, so the form can be reopened for editing
+  receipt_path text,         -- path in the "receipts" storage bucket
+  notes text,
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.expense_splits (
+  expense_id uuid not null references public.expenses(id) on delete cascade,
+  user_id uuid not null references public.profiles(id),
+  owed numeric(12,2) not null check (owed >= 0),
+  primary key (expense_id, user_id)
+);
+
+-- Settle-up payments: "from" paid "to"
+create table public.payments (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references public.groups(id) on delete cascade,
+  from_user uuid not null references public.profiles(id),
+  to_user uuid not null references public.profiles(id),
+  amount numeric(12,2) not null check (amount > 0),
+  currency text not null default 'CAD',
+  paid_on date not null default current_date,
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now(),
+  check (from_user <> to_user)
+);
+
+create table public.comments (
+  id uuid primary key default gen_random_uuid(),
+  expense_id uuid not null references public.expenses(id) on delete cascade,
+  user_id uuid not null references public.profiles(id),
+  body text not null check (char_length(body) between 1 and 1000),
+  created_at timestamptz not null default now()
+);
+
+create table public.activity (
+  id bigint generated always as identity primary key,
+  group_id uuid not null references public.groups(id) on delete cascade,
+  actor uuid references public.profiles(id),
+  kind text not null,          -- expense_added | expense_edited | expense_deleted | payment | member_joined | comment
+  expense_id uuid,             -- no FK so deleted expenses still show in the feed
+  summary text not null,
+  amount numeric(12,2),
+  currency text,
+  created_at timestamptz not null default now()
+);
+
+create index on public.expenses (group_id, spent_on desc);
+create index on public.expense_splits (user_id);
+create index on public.payments (group_id);
+create index on public.comments (expense_id);
+create index on public.activity (group_id, created_at desc);
+create index on public.group_members (user_id);
+
+-- Save an expense and its splits in one transaction (insert or update)
+create or replace function public.save_expense(
+  p_id uuid, p_group uuid, p_description text, p_amount numeric, p_currency text,
+  p_paid_by uuid, p_spent_on date, p_category text, p_split_type text, p_split_meta jsonb,
+  p_receipt_path text, p_notes text, p_splits jsonb
+) returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  e uuid := p_id;
+  total numeric;
+begin
+  if not is_member(p_group) then raise exception 'Not a member of this group'; end if;
+  if not exists (select 1 from group_members where group_id = p_group and user_id = p_paid_by) then
+    raise exception 'Payer is not in this group';
+  end if;
+  select coalesce(sum((s->>'owed')::numeric), 0) into total from jsonb_array_elements(p_splits) s;
+  if abs(total - p_amount) > 0.01 then
+    raise exception 'Splits add up to % but the expense is %', total, p_amount;
+  end if;
+
+  if e is null then
+    insert into expenses (group_id, description, amount, currency, paid_by, spent_on, category,
+                          split_type, split_meta, receipt_path, notes, created_by)
+    values (p_group, p_description, p_amount, p_currency, p_paid_by, p_spent_on, p_category,
+            p_split_type, p_split_meta, p_receipt_path, p_notes, auth.uid())
+    returning id into e;
+    insert into activity (group_id, actor, kind, expense_id, summary, amount, currency)
+    values (p_group, auth.uid(), 'expense_added', e, p_description, p_amount, p_currency);
+  else
+    update expenses set description = p_description, amount = p_amount, currency = p_currency,
+      paid_by = p_paid_by, spent_on = p_spent_on, category = p_category, split_type = p_split_type,
+      split_meta = p_split_meta, receipt_path = p_receipt_path, notes = p_notes, updated_at = now()
+    where id = e and group_id = p_group;
+    if not found then raise exception 'Expense not found'; end if;
+    delete from expense_splits where expense_id = e;
+    insert into activity (group_id, actor, kind, expense_id, summary, amount, currency)
+    values (p_group, auth.uid(), 'expense_edited', e, p_description, p_amount, p_currency);
+  end if;
+
+  insert into expense_splits (expense_id, user_id, owed)
+  select e, (s->>'user_id')::uuid, (s->>'owed')::numeric
+  from jsonb_array_elements(p_splits) s
+  where (s->>'owed')::numeric > 0;
+
+  return e;
+end $$;
+
+-- Log deletes, payments, joins and comments in the activity feed
+create or replace function public.log_expense_delete()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into activity (group_id, actor, kind, expense_id, summary, amount, currency)
+  values (old.group_id, auth.uid(), 'expense_deleted', old.id, old.description, old.amount, old.currency);
+  return old;
+end $$;
+create trigger on_expense_deleted after delete on public.expenses
+  for each row execute function public.log_expense_delete();
+
+create or replace function public.log_payment()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare f text; t text;
+begin
+  select full_name into f from profiles where id = new.from_user;
+  select full_name into t from profiles where id = new.to_user;
+  insert into activity (group_id, actor, kind, summary, amount, currency)
+  values (new.group_id, auth.uid(), 'payment', f || ' paid ' || t, new.amount, new.currency);
+  return new;
+end $$;
+create trigger on_payment_added after insert on public.payments
+  for each row execute function public.log_payment();
+
+create or replace function public.log_member_join()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare n text; is_creator boolean;
+begin
+  select full_name into n from profiles where id = new.user_id;
+  select created_by = new.user_id into is_creator from groups where id = new.group_id;
+  insert into activity (group_id, actor, kind, summary)
+  values (new.group_id, new.user_id, 'member_joined',
+          coalesce(n, 'Someone') || case when is_creator then ' created the group' else ' joined the group' end);
+  return new;
+end $$;
+create trigger on_member_joined after insert on public.group_members
+  for each row execute function public.log_member_join();
+
+create or replace function public.log_comment()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare g uuid; d text;
+begin
+  select group_id, description into g, d from expenses where id = new.expense_id;
+  insert into activity (group_id, actor, kind, expense_id, summary)
+  values (g, new.user_id, 'comment', new.expense_id, d);
+  return new;
+end $$;
+create trigger on_comment_added after insert on public.comments
+  for each row execute function public.log_comment();
+
+-- ───────────────────────── Row-level security ─────────────────────────
+alter table public.profiles       enable row level security;
+alter table public.groups         enable row level security;
+alter table public.group_members  enable row level security;
+alter table public.expenses       enable row level security;
+alter table public.expense_splits enable row level security;
+alter table public.payments       enable row level security;
+alter table public.comments       enable row level security;
+alter table public.activity       enable row level security;
+
+create policy "see self and groupmates" on public.profiles for select
+  using (id = auth.uid() or public.shares_group(id));
+create policy "edit own profile" on public.profiles for update
+  using (id = auth.uid()) with check (id = auth.uid());
+
+create policy "members see group" on public.groups for select
+  using (public.is_member(id) or created_by = auth.uid());
+create policy "anyone signed in creates group" on public.groups for insert
+  with check (created_by = auth.uid());
+create policy "members edit group" on public.groups for update
+  using (public.is_member(id));
+create policy "creator deletes group" on public.groups for delete
+  using (created_by = auth.uid());
+
+create policy "members see members" on public.group_members for select
+  using (public.is_member(group_id));
+create policy "leave group" on public.group_members for delete
+  using (user_id = auth.uid());
+
+create policy "members see expenses" on public.expenses for select
+  using (public.is_member(group_id));
+create policy "members delete expenses" on public.expenses for delete
+  using (public.is_member(group_id));
+-- inserts and updates go through save_expense()
+
+create policy "members see splits" on public.expense_splits for select
+  using (exists (select 1 from public.expenses e where e.id = expense_id and public.is_member(e.group_id)));
+
+create policy "members see payments" on public.payments for select
+  using (public.is_member(group_id));
+create policy "members record payments" on public.payments for insert
+  with check (public.is_member(group_id) and created_by = auth.uid());
+create policy "members delete payments" on public.payments for delete
+  using (public.is_member(group_id));
+
+create policy "members see comments" on public.comments for select
+  using (exists (select 1 from public.expenses e where e.id = expense_id and public.is_member(e.group_id)));
+create policy "members comment" on public.comments for insert
+  with check (user_id = auth.uid() and exists (select 1 from public.expenses e where e.id = expense_id and public.is_member(e.group_id)));
+create policy "delete own comment" on public.comments for delete
+  using (user_id = auth.uid());
+
+create policy "members see activity" on public.activity for select
+  using (public.is_member(group_id));
+
+-- ───────────────────────── Receipt photos ─────────────────────────
+-- Files are stored as  <group_id>/<random>.jpg  so the policy can check membership.
+insert into storage.buckets (id, name, public)
+values ('receipts', 'receipts', false)
+on conflict (id) do nothing;
+
+create policy "members read receipts" on storage.objects for select
+  using (bucket_id = 'receipts' and public.is_member(((storage.foldername(name))[1])::uuid));
+create policy "members upload receipts" on storage.objects for insert
+  with check (bucket_id = 'receipts' and public.is_member(((storage.foldername(name))[1])::uuid));
+create policy "members delete receipts" on storage.objects for delete
+  using (bucket_id = 'receipts' and public.is_member(((storage.foldername(name))[1])::uuid));

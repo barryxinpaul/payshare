@@ -1,0 +1,9 @@
+{
+  "name": "payshare",
+  "short_name": "payshare",
+  "start_url": "/home",
+  "display": "standalone",
+  "background_color": "#F5F6F8",
+  "theme_color": "#F5F6F8",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

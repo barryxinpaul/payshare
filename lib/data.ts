@@ -1,0 +1,123 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Activity, Expense, Group, Payment, Profile } from './types';
+
+type Row = Record<string, any>;
+
+function mapGroup(g: Row): Group {
+  const members: Profile[] = (g.group_members ?? [])
+    .map((m: Row) => m.profiles)
+    .filter(Boolean)
+    .sort((a: Profile, b: Profile) => a.full_name.localeCompare(b.full_name));
+  const { group_members, ...rest } = g;
+  return { ...(rest as Group), members };
+}
+
+const GROUP_SELECT = '*, group_members(user_id, profiles(id, full_name, email, avatar_url))';
+const EXPENSE_SELECT = '*, expense_splits(user_id, owed)';
+
+function mapExpense(e: Row): Expense {
+  const { expense_splits, ...rest } = e;
+  return {
+    ...(rest as Expense),
+    amount: Number(e.amount),
+    splits: (expense_splits ?? []).map((s: Row) => ({ user_id: s.user_id, owed: Number(s.owed) })),
+  };
+}
+
+const mapPayment = (p: Row): Payment => ({ ...(p as Payment), amount: Number(p.amount) });
+
+export async function getMyGroups(sb: SupabaseClient): Promise<Group[]> {
+  const { data, error } = await sb.from('groups').select(GROUP_SELECT).order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map(mapGroup);
+}
+
+export async function getGroup(sb: SupabaseClient, id: string): Promise<Group | null> {
+  const { data, error } = await sb.from('groups').select(GROUP_SELECT).eq('id', id).maybeSingle();
+  if (error) throw error;
+  return data ? mapGroup(data) : null;
+}
+
+/** Every expense and payment the user can see (all their groups), or one group's. */
+export async function getLedger(sb: SupabaseClient, groupId?: string): Promise<{ expenses: Expense[]; payments: Payment[] }> {
+  let eq = sb.from('expenses').select(EXPENSE_SELECT).order('spent_on', { ascending: false }).order('created_at', { ascending: false });
+  let pq = sb.from('payments').select('*').order('paid_on', { ascending: false }).order('created_at', { ascending: false });
+  if (groupId) { eq = eq.eq('group_id', groupId); pq = pq.eq('group_id', groupId); }
+  const [e, p] = await Promise.all([eq, pq]);
+  if (e.error) throw e.error;
+  if (p.error) throw p.error;
+  return { expenses: (e.data ?? []).map(mapExpense), payments: (p.data ?? []).map(mapPayment) };
+}
+
+export async function getExpense(sb: SupabaseClient, id: string): Promise<Expense | null> {
+  const { data, error } = await sb.from('expenses').select(EXPENSE_SELECT).eq('id', id).maybeSingle();
+  if (error) throw error;
+  return data ? mapExpense(data) : null;
+}
+
+export async function getActivity(sb: SupabaseClient, groupId?: string, limit = 60): Promise<Activity[]> {
+  let q = sb.from('activity').select('*, profiles(full_name), groups(name, emoji)').order('created_at', { ascending: false }).limit(limit);
+  if (groupId) q = q.eq('group_id', groupId);
+  const { data, error } = await q;
+  if (error) throw error;
+  return (data ?? []).map((a: Row) => ({
+    ...(a as Activity),
+    amount: a.amount == null ? null : Number(a.amount),
+    actor_name: a.profiles?.full_name,
+    group_name: a.groups?.name,
+    group_emoji: a.groups?.emoji,
+  }));
+}
+
+export async function getComments(sb: SupabaseClient, expenseId: string) {
+  const { data, error } = await sb.from('comments').select('*, profiles(id, full_name, avatar_url, email)').eq('expense_id', expenseId).order('created_at');
+  if (error) throw error;
+  return (data ?? []) as { id: string; body: string; created_at: string; user_id: string; profiles: Profile }[];
+}
+
+/** Shrink a photo to max 1600px JPEG before upload so receipts stay small. */
+export async function compressImage(file: File, max = 1600): Promise<Blob> {
+  if (!file.type.startsWith('image/')) return file;
+  const bitmap = await createImageBitmap(file).catch(() => null);
+  if (!bitmap) return file;
+  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return new Promise((res) => canvas.toBlob((b) => res(b ?? file), 'image/jpeg', 0.82));
+}
+
+export async function uploadReceipt(sb: SupabaseClient, groupId: string, file: File): Promise<string> {
+  const blob = await compressImage(file);
+  const path = `${groupId}/${crypto.randomUUID()}.jpg`;
+  const { error } = await sb.storage.from('receipts').upload(path, blob, { contentType: 'image/jpeg' });
+  if (error) throw error;
+  return path;
+}
+
+export async function receiptUrl(sb: SupabaseClient, path: string): Promise<string | null> {
+  const { data } = await sb.storage.from('receipts').createSignedUrl(path, 60 * 60);
+  return data?.signedUrl ?? null;
+}
+
+export const firstName = (p?: Pick<Profile, 'full_name'> | null) => (p?.full_name || 'Someone').split(' ')[0];
+
+export function friendlyDate(iso: string) {
+  const d = new Date(iso.length === 10 ? iso + 'T12:00:00' : iso);
+  return d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
+}
+
+export function timeAgo(iso: string) {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 86400 * 7) return `${Math.floor(s / 86400)}d ago`;
+  return friendlyDate(iso);
+}
+
+export const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
