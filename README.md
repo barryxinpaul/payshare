@@ -1,24 +1,44 @@
 # payshare
 
-A Splitwise-style app for splitting costs with friends. People sign in with Google or an emailed link, make groups, add expenses (split equally, by exact amounts, by percentages, by shares, or item by item from a receipt), attach receipt photos, comment, and record payments when someone settles up.
+Split costs with friends. A Splitwise-style web app built with Next.js and Supabase, hosted on Vercel.
 
-Built with Next.js (hosted on Vercel) and Supabase (database, sign-in and photo storage). Both are free at this size.
+People sign in with Google or an emailed link, make groups, add expenses (split equally, by exact amounts, by percentages, by shares, or item by item from a receipt), attach receipt photos, comment, and record payments when someone settles up.
 
-Setup takes about 20 minutes. You'll create three free accounts: GitHub, Supabase and Vercel. Google Cloud is optional (step 3).
+<p>
+  <img src="docs/desktop.png" alt="Group page on desktop: expense feed in the middle, balances on the right" width="100%">
+</p>
+<p>
+  <img src="docs/mobile.png" alt="Group page on a phone" width="32%">
+  <img src="docs/add-expense.png" alt="Add expense sheet, split by receipt items" width="32%">
+</p>
+
+<sub>Screenshots use sample data.</sub>
+
+## Features
+
+- Google or email-link sign-in, with no passwords to manage
+- Groups with an emoji and cover colour, and a shareable invite link you can reset
+- Five ways to split an expense: equally, exact amounts, percentages, shares, or by receipt items (tax and tip shared in proportion)
+- Any currency per expense, with balances kept separately for each currency (no conversion)
+- Simplify debts, so a group settles in as few payments as possible
+- Settle up to record e-Transfers or cash payments
+- Receipt photos, comments and an activity feed
+- A Friends view with your balance with each person across every group
+- Installable on your phone's home screen
+
+## Deploy your own
+
+Setup takes about 20 minutes, using free accounts on Supabase and Vercel (plus Google Cloud for Google sign-in).
 
 ---
 
-## 1. Put the code on GitHub
+## 1. Get the code
 
-1. Make a new **private** repository on github.com, for example `payshare`.
-2. Unzip this folder, open a terminal in it, and run:
-   ```bash
-   git init && git add . && git commit -m "payshare"
-   git branch -M main
-   git remote add origin https://github.com/YOUR-USERNAME/payshare.git
-   git push -u origin main
-   ```
-   (GitHub Desktop works too: *Add existing repository*, then *Publish*.)
+The code lives at [github.com/barryxinpaul/payshare](https://github.com/barryxinpaul/payshare). If you're deploying from this repo, skip ahead. To run your own copy, fork it on GitHub, or clone it:
+
+```bash
+git clone https://github.com/barryxinpaul/payshare.git
+```
 
 ## 2. Create the Supabase project
 
@@ -42,7 +62,7 @@ The email link works with no extra setup. Google sign-in needs a key from Google
 
 ## 4. Deploy on Vercel
 
-1. On vercel.com, click **Add New → Project** and import the GitHub repo.
+1. On vercel.com, click **Add New → Project** and import `payshare` from GitHub. Vercel redeploys automatically every time you push to `main`.
 2. Before you click Deploy, add these **Environment Variables**:
 
    | Name | Value |
@@ -87,6 +107,7 @@ npm test                     # checks the split and balance math
 ## Where things are
 
 ```
+docs/                        screenshots for this README
 supabase/schema.sql          tables, permissions, invite links, activity feed triggers
 lib/money.ts                 all split and balance math, in whole cents (tested in money.test.ts)
 lib/data.ts                  database reads, receipt upload
