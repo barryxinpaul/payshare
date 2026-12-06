@@ -13,6 +13,8 @@ export type Group = {
   members: Profile[];
   /** Archived by the current user (hidden from their Home and sidebar) */
   archived: boolean;
+  /** Emails added who haven't signed up yet */
+  invites: string[];
 };
 
 export type Split = { user_id: string; owed: number };

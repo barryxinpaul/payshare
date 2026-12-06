@@ -9,11 +9,12 @@ function mapGroup(g: Row, myId: string): Group {
     .map((m: Row) => m.profiles)
     .filter(Boolean)
     .sort((a: Profile, b: Profile) => a.full_name.localeCompare(b.full_name));
-  const { group_members, ...rest } = g;
-  return { ...(rest as Group), members, archived };
+  const { group_members, group_invites, ...rest } = g;
+  const invites: string[] = (group_invites ?? []).map((i: Row) => i.email).sort();
+  return { ...(rest as Group), members, archived, invites };
 }
 
-const GROUP_SELECT = '*, group_members(user_id, archived_at, profiles(id, full_name, email, avatar_url))';
+const GROUP_SELECT = '*, group_members(user_id, archived_at, profiles(id, full_name, email, avatar_url)), group_invites(email)';
 const EXPENSE_SELECT = '*, expense_splits(user_id, owed)';
 
 function mapExpense(e: Row): Expense {
@@ -127,4 +128,25 @@ export const today = () => {
 export async function setArchived(sb: SupabaseClient, groupId: string, archived: boolean) {
   const { error } = await sb.rpc('set_group_archived', { g: groupId, archived });
   if (error) throw error;
+}
+
+/** Add friends (by id) or anyone (by email) to a group. */
+export async function addMembers(sb: SupabaseClient, groupId: string, picked: { userIds: string[]; emails: string[] }) {
+  if (picked.userIds.length === 0 && picked.emails.length === 0) return;
+  const { error } = await sb.rpc('add_members', { g: groupId, user_ids: picked.userIds, emails: picked.emails });
+  if (error) throw error;
+}
+
+export async function cancelInvite(sb: SupabaseClient, groupId: string, email: string) {
+  const { error } = await sb.from('group_invites').delete().eq('group_id', groupId).eq('email', email);
+  if (error) throw error;
+}
+
+/** Delete a group for everyone, including its receipt photos. */
+export async function deleteGroup(sb: SupabaseClient, groupId: string) {
+  const { data: files } = await sb.storage.from('receipts').list(groupId, { limit: 1000 });
+  if (files?.length) await sb.storage.from('receipts').remove(files.map((f: { name: string }) => `${groupId}/${f.name}`));
+  const { data, error } = await sb.from('groups').delete().eq('id', groupId).select('id');
+  if (error) throw error;
+  if (!data?.length) throw new Error('Only the person who created this group can delete it');
 }

@@ -7,7 +7,8 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 import { useApp } from '@/components/app-context';
 import { ActivityList } from '@/components/activity-list';
 import { Avatar, AvatarStack, Empty, Icon, Money, Segmented, Sheet, Spinner, Toggle, useToast } from '@/components/ui';
-import { firstName, getActivity, setArchived } from '@/lib/data';
+import { addMembers, cancelInvite, deleteGroup, firstName, getActivity, setArchived } from '@/lib/data';
+import { PeoplePicker, pickedCount, type Picked } from '@/components/people-picker';
 import { CURRENCIES, formatMoney, netBalances, toCents, type Debt } from '@/lib/money';
 import { COVERS, GROUP_EMOJI, categoryEmoji, coverClass, type Activity, type Expense, type Group, type Payment } from '@/lib/types';
 
@@ -56,7 +57,7 @@ function GroupView() {
           <div className="flex items-center justify-between">
             <Link href="/home" className="lg:invisible inline-flex items-center -ml-1.5 text-[17px] text-ink/70"><Icon name="back" size={22} /> Home</Link>
             <div className="flex gap-2">
-              <button onClick={() => setShowInvite(true)} aria-label="Invite friends" className="h-9 px-3.5 rounded-full bg-white/70 backdrop-blur text-[14px] font-medium flex items-center gap-1.5"><Icon name="link" size={17} />Invite</button>
+              <button onClick={() => setShowInvite(true)} aria-label="Add people" className="h-9 px-3.5 rounded-full bg-white/70 backdrop-blur text-[14px] font-medium flex items-center gap-1.5"><Icon name="plus" size={17} />Add people</button>
               <button onClick={() => setShowSettings(true)} aria-label="Group settings" className="h-9 w-9 rounded-full bg-white/70 backdrop-blur grid place-items-center"><Icon name="gear" size={19} /></button>
             </div>
           </div>
@@ -64,7 +65,10 @@ function GroupView() {
           <h1 className="mt-3 text-[30px] lg:text-[34px] font-bold tracking-tight leading-tight">{group.name}</h1>
           <div className="mt-2 flex items-center gap-3">
             <AvatarStack people={group.members} max={6} size={32} />
-            <span className="text-[14px] text-ink/60">{group.members.length} {group.members.length === 1 ? 'person' : 'people'}</span>
+            <span className="text-[14px] text-ink/60">
+              {group.members.length} {group.members.length === 1 ? 'person' : 'people'}
+              {group.invites.length > 0 && <>, {group.invites.length} invited</>}
+            </span>
           </div>
           <MyLine me={me.id} debts={myDebts} people={group.members} />
           <div className="mt-5 flex gap-2">
@@ -273,10 +277,30 @@ function GroupActivity({ id }: { id: string }) {
 function InviteSheet({ open, onClose, group }: { open: boolean; onClose: () => void; group: Group }) {
   const toast = useToast();
   const { refresh } = useApp();
+  const sb = supabaseBrowser();
   const [origin, setOrigin] = useState('');
+  const [picked, setPicked] = useState<Picked>({ userIds: [], emails: [] });
+  const [adding, setAdding] = useState(false);
   useEffect(() => setOrigin(window.location.origin), []);
   const link = `${origin}/join/${group.invite_code}`;
+  const n = pickedCount(picked);
 
+  async function add() {
+    setAdding(true);
+    try {
+      await addMembers(sb, group.id, picked);
+      await refresh();
+      toast(n === 1 ? 'Added to the group' : `${n} people added`);
+      setPicked({ userIds: [], emails: [] });
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setAdding(false);
+    }
+  }
+  async function cancel(email: string) {
+    try { await cancelInvite(sb, group.id, email); await refresh(); toast('Invite cancelled'); } catch (e) { toast((e as Error).message); }
+  }
   async function share() {
     if (navigator.share) {
       try { await navigator.share({ title: `Join ${group.name} on payshare`, url: link }); return; } catch { /* cancelled */ }
@@ -285,25 +309,42 @@ function InviteSheet({ open, onClose, group }: { open: boolean; onClose: () => v
     toast('Link copied');
   }
   async function reset() {
-    const { error } = await supabaseBrowser().rpc('reset_invite', { g: group.id });
+    const { error } = await sb.rpc('reset_invite', { g: group.id });
     if (error) return toast(error.message);
     await refresh();
     toast('New link created. The old one no longer works');
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title="Invite friends">
-      <div className={`mt-2 rounded-tile ${coverClass[group.color]} p-6 text-center`}>
-        <div className="text-[48px]">{group.emoji}</div>
-        <p className="mt-2 text-[20px] font-bold">{group.name}</p>
-        <p className="text-[14px] text-ink/60 mt-1">Anyone with this link can sign in and join.</p>
-      </div>
-      <div className="mt-4 flex items-center gap-2 bg-white rounded-xl pl-4 pr-1.5 h-12">
+    <Sheet open={open} onClose={onClose} title="Add people">
+      <p className="section-title px-1 pt-3">Add friends or emails</p>
+      <PeoplePicker value={picked} onChange={setPicked} exclude={group.members.map((m) => m.id)} excludeEmails={group.invites} />
+      <button className="btn-ink w-full h-12 mt-4" onClick={add} disabled={adding || n === 0}>
+        {adding ? 'Adding…' : n === 0 ? 'Add to group' : `Add ${n} to ${group.name}`}
+      </button>
+
+      {group.invites.length > 0 && (
+        <>
+          <p className="section-title px-1">Waiting to sign up</p>
+          <div className="list">
+            {group.invites.map((e) => (
+              <div key={e} className="list-row">
+                <span className="h-9 w-9 rounded-full bg-fill grid place-items-center text-[15px]">✉️</span>
+                <span className="flex-1 min-w-0 truncate text-[15px]">{e}</span>
+                <button className="text-[14px] text-owe" onClick={() => cancel(e)}>Cancel</button>
+              </div>
+            ))}
+          </div>
+          <p className="caption px-1 mt-2">They’ll join automatically the first time they sign in with that email.</p>
+        </>
+      )}
+
+      <p className="section-title px-1">Or share a link</p>
+      <div className="flex items-center gap-2 bg-white rounded-xl pl-4 pr-1.5 h-12">
         <span className="flex-1 truncate text-[15px] text-ink/70">{link.replace(/^https?:\/\//, '')}</span>
-        <button className="h-9 px-4 rounded-full bg-fill text-[14px] font-semibold" onClick={async () => { await navigator.clipboard.writeText(link); toast('Link copied'); }}>Copy</button>
+        <button className="h-9 px-4 rounded-full bg-fill text-[14px] font-semibold" onClick={share}>Share</button>
       </div>
-      <button className="btn-ink w-full h-12 mt-4" onClick={share}>Share link</button>
-      <button className="w-full mt-4 text-[14px] text-ink/50" onClick={reset}>Create a new link and turn off this one</button>
+      <button className="w-full mt-3 text-[14px] text-ink/50" onClick={reset}>Create a new link and turn off this one</button>
     </Sheet>
   );
 }
@@ -349,11 +390,14 @@ function SettingsSheet({ onClose, group }: { onClose: () => void; group: Group }
     toast('You left the group');
   }
   async function remove() {
-    const { error } = await sb.from('groups').delete().eq('id', group.id);
-    if (error) return toast(error.message);
-    await refresh();
-    router.push('/home');
-    toast('Group deleted');
+    try {
+      await deleteGroup(sb, group.id);
+      router.push('/home');
+      await refresh();
+      toast('Group deleted');
+    } catch (e) {
+      toast((e as Error).message);
+    }
   }
 
   return (
@@ -407,13 +451,16 @@ function SettingsSheet({ onClose, group }: { onClose: () => void; group: Group }
         <button className="list-row w-full text-owe" onClick={() => setConfirm('leave')}>Leave group</button>
         {group.created_by === me.id && <button className="list-row w-full text-owe" onClick={() => setConfirm('delete')}>Delete group</button>}
       </div>
+      {group.created_by !== me.id && (
+        <p className="caption px-1 mt-2">Only {group.members.some((m) => m.id === group.created_by) ? firstName(group.members.find((m) => m.id === group.created_by)) : 'the person who created it'} can delete this group.</p>
+      )}
       {confirm && (
         <div className="mt-4 bg-white rounded-2xl p-4 animate-pop">
           <p className="font-semibold">{confirm === 'leave' ? 'Leave this group?' : 'Delete this group for everyone?'}</p>
           <p className="caption mt-1">
             {confirm === 'leave'
               ? owesOrOwed ? 'You still have an open balance here. It stays on the books for everyone else.' : 'You can rejoin later with the invite link.'
-              : 'All expenses, payments and comments in it are deleted. This can’t be undone.'}
+              : `Deletes it for all ${group.members.length} members, along with every expense, payment, comment and receipt photo. This can’t be undone.`}
           </p>
           <div className="flex gap-2 mt-3">
             <button className="btn-soft flex-1" onClick={() => setConfirm(null)}>Cancel</button>

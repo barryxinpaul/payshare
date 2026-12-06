@@ -6,6 +6,8 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 import { useApp } from '@/components/app-context';
 import { LargeTitle } from '@/components/shell';
 import { useToast } from '@/components/ui';
+import { PeoplePicker, pickedCount, type Picked } from '@/components/people-picker';
+import { addMembers } from '@/lib/data';
 import { CURRENCIES } from '@/lib/money';
 import { COVERS, GROUP_EMOJI, coverClass, type CoverColor } from '@/lib/types';
 
@@ -17,6 +19,7 @@ export default function NewGroup() {
   const [emoji, setEmoji] = useState('✨');
   const [color, setColor] = useState<CoverColor>('tide');
   const [currency, setCurrency] = useState('CAD');
+  const [picked, setPicked] = useState<Picked>({ userIds: [], emails: [] });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -28,9 +31,11 @@ export default function NewGroup() {
       .insert({ name: name.trim(), emoji, color, default_currency: currency, created_by: me.id })
       .select('id').single();
     if (error) { setError(error.message); setSaving(false); return; }
+    let addError = '';
+    try { await addMembers(supabaseBrowser(), data.id, picked); } catch (e) { addError = (e as Error).message; }
     await refresh();
-    toast('Group created');
-    router.push(`/groups/${data.id}?invite=1`);
+    toast(addError ? `Group created, but some people couldn’t be added: ${addError}` : 'Group created');
+    router.push(pickedCount(picked) ? `/groups/${data.id}` : `/groups/${data.id}?invite=1`);
   }
 
   return (
@@ -59,6 +64,9 @@ export default function NewGroup() {
           ))}
         </div>
 
+        <p className="section-title px-1">Add friends</p>
+        <PeoplePicker value={picked} onChange={setPicked} />
+
         <p className="section-title px-1">Main currency</p>
         <select value={currency} onChange={(e) => setCurrency(e.target.value)} className="field bg-white" aria-label="Main currency">
           {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
@@ -66,7 +74,7 @@ export default function NewGroup() {
         <p className="caption px-1 mt-2">You can still add expenses in other currencies. Balances are kept separately for each one.</p>
 
         {error && <p role="alert" className="mt-4 text-[14px] text-owe">{error}</p>}
-        <button className="btn-ink w-full h-12 mt-6" disabled={saving}>{saving ? 'Creating…' : 'Create group'}</button>
+        <button className="btn-ink w-full h-12 mt-6" disabled={saving}>{saving ? 'Creating…' : pickedCount(picked) ? `Create group with ${pickedCount(picked)} ${pickedCount(picked) === 1 ? 'friend' : 'friends'}` : 'Create group'}</button>
       </form>
     </>
   );

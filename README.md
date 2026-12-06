@@ -16,7 +16,7 @@ You make a group for a trip, an apartment or a dinner club, and share the invite
 
 ## What it does
 
-**Groups.** Each group has a name, an emoji and a cover colour. Friends join through a shareable invite link, and you can replace the link at any time to turn the old one off. When a trip is over, archive the group to tuck it away. Archiving only hides it for you, and it comes back if anyone adds a new expense.
+**Groups.** Each group has a name, an emoji and a cover colour. Add friends when you create a group, either picking from people in your other groups or typing an email. Anyone who doesn't have payshare yet is added automatically the first time they sign in with that email. You can also share an invite link, and replace it at any time to turn the old one off. When a trip is over, archive the group to tuck it away. Archiving only hides it for you, and it comes back if anyone adds a new expense.
 
 **Expenses.** Add what you paid, who paid it, and the date. You can split it five ways:
 
