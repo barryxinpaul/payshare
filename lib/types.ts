@@ -1,4 +1,5 @@
-export type Profile = { id: string; full_name: string; email: string; avatar_url: string | null };
+export type PaymentHandles = { etransfer?: string; venmo?: string; zelle?: string; paypal?: string };
+export type Profile = { id: string; full_name: string; email: string; avatar_url: string | null; payment_handles?: PaymentHandles };
 
 export type Group = {
   id: string;

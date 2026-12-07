@@ -14,7 +14,7 @@ function mapGroup(g: Row, myId: string): Group {
   return { ...(rest as Group), members, archived, invites };
 }
 
-const GROUP_SELECT = '*, group_members(user_id, archived_at, profiles(id, full_name, email, avatar_url)), group_invites(email)';
+const GROUP_SELECT = '*, group_members(user_id, archived_at, profiles(id, full_name, email, avatar_url, payment_handles)), group_invites(email)';
 const EXPENSE_SELECT = '*, expense_splits(user_id, owed)';
 
 function mapExpense(e: Row): Expense {

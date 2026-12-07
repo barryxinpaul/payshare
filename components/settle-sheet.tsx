@@ -7,6 +7,9 @@ import { CURRENCIES, formatMoney, fromCents, toCents, type Debt } from '@/lib/mo
 import { coverClass } from '@/lib/types';
 import { useApp } from './app-context';
 import { Avatar, Icon, Sheet, useToast } from './ui';
+import Link from 'next/link';
+import { METHODS, displayHandle, hasHandles } from '@/lib/payments';
+import type { Profile } from '@/lib/types';
 
 export function SettleComposer() {
   const { settle, closeSettle } = useApp();
@@ -30,7 +33,7 @@ function SettleUp({ groupId, debt, onClose }: { groupId?: string; debt?: Debt; o
 
   const initial = debt ? { ...debt, groupId: groupId! } : undefined;
   const [picked, setPicked] = useState<(Debt & { groupId: string }) | undefined>(initial);
-  const [amount, setAmount] = useState(initial ? String(fromCents(initial.amount)) : '');
+  const [amount, setAmount] = useState(initial ? amountText(initial.amount, initial.currency) : '');
   const [currency, setCurrency] = useState(initial?.currency ?? 'CAD');
   const [date, setDate] = useState(today());
   const [saving, setSaving] = useState(false);
@@ -38,7 +41,7 @@ function SettleUp({ groupId, debt, onClose }: { groupId?: string; debt?: Debt; o
 
   function choose(d: Debt & { groupId: string }) {
     setPicked(d);
-    setAmount(String(fromCents(d.amount)));
+    setAmount(amountText(d.amount, d.currency));
     setCurrency(d.currency);
   }
 
@@ -83,7 +86,7 @@ function SettleUp({ groupId, debt, onClose }: { groupId?: string; debt?: Debt; o
                   <button key={i} onClick={() => choose(d)} className="list-row w-full text-left hover:bg-fill/50">
                     <div className="flex -space-x-2"><Avatar p={people.get(d.from)} size={34} ring /><Avatar p={people.get(d.to)} size={34} ring /></div>
                     <div className="flex-1 min-w-0">
-                      <p className={`text-[15px] ${mine ? 'font-semibold' : ''}`}>{name(d.from)} {d.from === me.id ? 'pay' : 'pays'} {name(d.to)}</p>
+                      <p className={`text-[15px] ${mine ? 'font-semibold' : ''}`}>{name(d.from)} {d.from === me.id ? 'pay' : 'pays'} {d.to === me.id ? 'you' : name(d.to)}</p>
                       {!groupId && <p className="caption truncate">{grp.emoji} {grp.name}</p>}
                     </div>
                     <span className={`num font-semibold ${d.to === me.id ? 'text-owed' : d.from === me.id ? 'text-owe' : ''}`}>{formatMoney(d.amount, d.currency)}</span>
@@ -116,7 +119,16 @@ function SettleUp({ groupId, debt, onClose }: { groupId?: string; debt?: Debt; o
               <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="bg-transparent text-right outline-none text-ink/80" />
             </label>
           </div>
-          <p className="caption px-1 mt-3">This records a payment made outside payshare, like an e-Transfer or cash. No money moves here.</p>
+          {picked.from === me.id && (
+            <PayThem them={people.get(picked.to)} amount={fromCents(toCents(amount || 0))} currency={currency} groupName={g?.name ?? ''} />
+          )}
+          {picked.to === me.id && (
+            <AskThem me={me} them={people.get(picked.from)} amount={fromCents(toCents(amount || 0))} currency={currency} groupName={g?.name ?? ''} onClose={onClose} />
+          )}
+          <p className="caption px-1 mt-3">
+            {picked.from === me.id ? 'Once you’ve paid, tap Record payment so the balance clears for everyone. ' : ''}
+            payshare only records the payment. No money moves through the app.
+          </p>
           {error && <p role="alert" className="mt-3 text-[14px] text-owe">{error}</p>}
           <button onClick={record} disabled={saving} className="btn-owed w-full h-12 mt-5">{saving ? 'Saving…' : 'Record payment'}</button>
           {!debt && <button onClick={() => setPicked(undefined)} className="w-full mt-3 text-[15px] text-ink/60">Back</button>}
@@ -125,3 +137,82 @@ function SettleUp({ groupId, debt, onClose }: { groupId?: string; debt?: Debt; o
     </Sheet>
   );
 }
+
+/** Shown when I owe someone: their payment details, ready to copy or open. */
+function PayThem({ them, amount, currency, groupName }: { them?: Profile; amount: number; currency: string; groupName: string }) {
+  const toast = useToast();
+  const name = firstName(them);
+  const copy = async (text: string, what: string) => { await navigator.clipboard.writeText(text); toast(`${what} copied`); };
+  const h = them?.payment_handles ?? {};
+
+  if (!hasHandles(h)) {
+    return (
+      <div className="mt-6 bg-white rounded-2xl p-4 text-center">
+        <p className="text-[15px] font-medium">{name} hasn’t added payment details yet</p>
+        <p className="caption mt-1">Ask them to add their e-Transfer, Venmo or another option on their Account page.</p>
+      </div>
+    );
+  }
+  const amt = amount.toFixed(currency === 'ISK' || currency === 'JPY' ? 0 : 2);
+  return (
+    <>
+      <p className="section-title px-1">Pay {name}</p>
+      <div className="list">
+        <div className="list-row">
+          <span className="flex-1 text-[15px]">Amount</span>
+          <span className="num font-semibold">{formatMoney(toCents(amount), currency)}</span>
+          <button className="h-8 px-3.5 rounded-full bg-fill text-[13px] font-semibold" onClick={() => copy(amt, 'Amount')}>Copy</button>
+        </div>
+        {METHODS.filter((m) => h[m.key]).map((m) => {
+          const v = h[m.key]!;
+          const link = amount > 0 ? m.link?.(v, amount, currency, `payshare: ${groupName}`) : null;
+          return (
+            <div key={m.key} className="list-row">
+              <div className="flex-1 min-w-0">
+                <p className="caption">{m.label}</p>
+                <p className="text-[15px] font-medium truncate">{displayHandle(m.key, v)}</p>
+              </div>
+              {link && <a href={link} target="_blank" rel="noopener noreferrer" className="h-8 px-3.5 rounded-full bg-ink text-white text-[13px] font-semibold grid place-items-center">Open</a>}
+              <button className="h-8 px-3.5 rounded-full bg-fill text-[13px] font-semibold" onClick={() => copy(m.key === 'paypal' ? `https://paypal.me/${v}` : v, m.label)}>Copy</button>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/** Shown when someone owes me: a ready-to-send message with my payment details. */
+function AskThem({ me, them, amount, currency, groupName, onClose }: { me: Profile; them?: Profile; amount: number; currency: string; groupName: string; onClose: () => void }) {
+  const toast = useToast();
+  const mine = me.payment_handles ?? {};
+  if (!hasHandles(mine)) {
+    return (
+      <div className="mt-6 bg-white rounded-2xl p-4 text-center">
+        <p className="text-[15px] font-medium">Make it easy for {firstName(them)} to pay you</p>
+        <p className="caption mt-1">Add your e-Transfer, Venmo or another option and it shows up when friends settle up with you.</p>
+        <Link href="/account" onClick={onClose} className="btn-soft mt-3 h-9 text-[14px]">Add payment details</Link>
+      </div>
+    );
+  }
+  const lines = METHODS.filter((m) => mine[m.key]).map((m) => `${m.label}: ${displayHandle(m.key, mine[m.key]!)}`);
+  const message = `Hey ${firstName(them)}, you owe me ${formatMoney(toCents(amount), currency)}${groupName ? ` for ${groupName}` : ''} on payshare. You can pay me by\n${lines.join('\n')}`;
+  async function send() {
+    if (navigator.share) {
+      try { await navigator.share({ text: message }); return; } catch { /* cancelled */ }
+    }
+    await navigator.clipboard.writeText(message);
+    toast('Message copied');
+  }
+  return (
+    <>
+      <p className="section-title px-1">Ask {firstName(them)} to pay</p>
+      <div className="bg-white rounded-2xl p-4">
+        <p className="text-[14px] text-ink/80 whitespace-pre-line">{message}</p>
+        <button className="btn-soft w-full mt-3 h-10 text-[14px]" onClick={send}>Send reminder</button>
+      </div>
+    </>
+  );
+}
+
+const amountText = (cents: number, currency: string) => fromCents(cents).toFixed(currency === 'ISK' || currency === 'JPY' ? 0 : 2);

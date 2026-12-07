@@ -30,7 +30,7 @@ Expenses can include a receipt photo, notes and comments from anyone in the grou
 
 **Balances.** Every group shows what each person is owed or owes, worked out from the expenses themselves so the numbers never drift. With **Simplify debts** on, payshare suggests the fewest payments that settle the whole group. If Maya owes you and you owe Jon, it may suggest Maya pay Jon directly.
 
-**Settling up.** People pay each other however they normally do, like an e-Transfer or cash, then record the payment in payshare. No money moves through the app.
+**Settling up.** Everyone can add how they like to be paid (e-Transfer, Venmo, Zelle or PayPal). When you owe someone, settle up shows their details with copy buttons, and opens Venmo or PayPal with the amount filled in. When someone owes you, it writes a ready-to-send reminder with your details. Once the money's sent, record the payment and the balance clears. No money moves through payshare itself.
 
 **Currencies.** Each expense keeps the currency it was paid in. Balances are tracked separately for each currency, so a trip might show "you owe ISK 4,600" and "you are owed $60" side by side. Nothing gets converted, so nobody argues about exchange rates.
 

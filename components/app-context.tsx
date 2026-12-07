@@ -53,7 +53,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const { data: { user }, error: authError } = await sb.auth.getUser();
       if (authError || !user) { router.replace('/'); return; }
       const [{ data: profile }, gs, ledger] = await Promise.all([
-        sb.from('profiles').select('id, full_name, email, avatar_url').eq('id', user.id).maybeSingle(),
+        sb.from('profiles').select('id, full_name, email, avatar_url, payment_handles').eq('id', user.id).maybeSingle(),
         getMyGroups(sb, user.id),
         getLedger(sb),
       ]);

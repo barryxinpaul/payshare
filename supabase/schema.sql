@@ -10,6 +10,8 @@ create table public.profiles (
   full_name text not null default '',
   email text not null default '',
   avatar_url text,
+  -- how friends can pay this person: { etransfer, venmo, zelle, paypal }
+  payment_handles jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );
 
