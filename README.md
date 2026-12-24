@@ -47,3 +47,12 @@ People only see groups they belong to, and only the names of people in those gro
 ## Built with
 
 Next.js, Supabase (database, sign-in and photo storage) and Tailwind CSS, hosted on Vercel.
+
+## Working on it
+
+- `npm run dev:sample` runs the app on made-up data, with no Supabase project. Production builds leave that code out, and `node scripts/check-no-fake.mjs` checks a build for it.
+- `npm test` runs the money maths, including thousands of random splits in every currency.
+- `npm run test:db` checks who can read and write what, on a throwaway Postgres 16. It never touches a Supabase project.
+- `python3 scripts/regressions.py` drives the running sample app through bugs that have been fixed (needs Playwright).
+
+An existing database needs `supabase/hardening.sql` run once in the Supabase SQL Editor. `schema.sql` already includes it.

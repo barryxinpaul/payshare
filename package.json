@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --test --experimental-strip-types lib/*.test.ts"
+    "test": "node --test --experimental-strip-types lib/*.test.ts",
+    "test:db": "supabase/tests/run.sh",
+    "dev:sample": "NEXT_PUBLIC_FAKE_DATA=1 next dev -p 3102"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
