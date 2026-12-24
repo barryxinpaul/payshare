@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { useApp } from '@/components/app-context';
 import { LargeTitle } from '@/components/shell';
 import { Avatar, Empty, Icon, Money } from '@/components/ui';
-import { balancesWith, type Debt } from '@/lib/money';
+import { balancesWith, debtBetween, type Debt } from '@/lib/money';
 import { coverClass } from '@/lib/types';
 
 export default function Friends() {
@@ -23,7 +23,7 @@ export default function Friends() {
         for (const [cur, v] of withP ?? []) {
           if (!v) continue;
           total.set(cur, (total.get(cur) ?? 0) + v);
-          byGroup.push({ g, cur, v, debt: debts.find((d) => (d.from === p.id && d.to === me.id) || (d.to === p.id && d.from === me.id)) });
+          byGroup.push({ g, cur, v, debt: debtBetween(debts, p.id, me.id, cur) });
         }
       }
       return { p, total: [...total].filter(([, v]) => v !== 0), byGroup };

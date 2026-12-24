@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { firstName, today } from '@/lib/data';
-import { CURRENCIES, formatMoney, fromCents, toCents, type Debt } from '@/lib/money';
+import { CURRENCIES, amountCents, amountText, formatMoney, fromCents, toCents, typedAmount, type Debt } from '@/lib/money';
 import { coverClass } from '@/lib/types';
 import { useApp } from './app-context';
 import { Avatar, Icon, Sheet, useToast } from './ui';
@@ -47,7 +47,7 @@ function SettleUp({ groupId, debt, onClose }: { groupId?: string; debt?: Debt; o
 
   async function record() {
     if (!picked) return;
-    const cents = toCents(amount || 0);
+    const cents = amountCents(amount, currency);
     if (cents <= 0) return setError('Enter an amount');
     setSaving(true);
     setError('');
@@ -110,7 +110,7 @@ function SettleUp({ groupId, debt, onClose }: { groupId?: string; debt?: Debt; o
               className="h-10 rounded-xl bg-fill px-2 text-[13px] font-semibold outline-none">
               {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
             </select>
-            <input inputMode="decimal" aria-label="Amount" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))}
+            <input inputMode="decimal" aria-label="Amount" value={amount} onChange={(e) => setAmount(typedAmount(e.target.value, currency))}
               className="num w-44 text-center text-[40px] font-semibold outline-none bg-transparent border-b border-hair focus:border-ink" />
           </div>
           <div className="list mt-6">
@@ -120,10 +120,10 @@ function SettleUp({ groupId, debt, onClose }: { groupId?: string; debt?: Debt; o
             </label>
           </div>
           {picked.from === me.id && (
-            <PayThem them={people.get(picked.to)} amount={fromCents(toCents(amount || 0))} currency={currency} groupName={g?.name ?? ''} />
+            <PayThem them={people.get(picked.to)} amount={fromCents(amountCents(amount, currency))} currency={currency} groupName={g?.name ?? ''} />
           )}
           {picked.to === me.id && (
-            <AskThem me={me} them={people.get(picked.from)} amount={fromCents(toCents(amount || 0))} currency={currency} groupName={g?.name ?? ''} onClose={onClose} />
+            <AskThem me={me} them={people.get(picked.from)} amount={fromCents(amountCents(amount, currency))} currency={currency} groupName={g?.name ?? ''} onClose={onClose} />
           )}
           <p className="caption px-1 mt-3">
             {picked.from === me.id ? 'Once you’ve paid, tap Record payment so the balance clears for everyone. ' : ''}
@@ -153,7 +153,7 @@ function PayThem({ them, amount, currency, groupName }: { them?: Profile; amount
       </div>
     );
   }
-  const amt = amount.toFixed(currency === 'ISK' || currency === 'JPY' ? 0 : 2);
+  const amt = amountText(toCents(amount), currency);
   return (
     <>
       <p className="section-title px-1">Pay {name}</p>
@@ -214,5 +214,3 @@ function AskThem({ me, them, amount, currency, groupName, onClose }: { me: Profi
     </>
   );
 }
-
-const amountText = (cents: number, currency: string) => fromCents(cents).toFixed(currency === 'ISK' || currency === 'JPY' ? 0 : 2);

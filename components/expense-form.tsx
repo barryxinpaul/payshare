@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { firstName, today, uploadReceipt } from '@/lib/data';
 import {
-  CURRENCIES, formatMoney, fromCents, splitEqual, splitExact, splitItemized, splitPercent, splitShares, toCents,
+  CURRENCIES, amountCents, amountText, formatMoney, fromCents, isZeroDecimal, splitEqual, splitExact, splitItemized, splitPercent, splitShares,
+  toCents, typedAmount,
   type Split,
 } from '@/lib/money';
 import { CATEGORIES, categoryEmoji, coverClass, type Expense, type Group, type SplitMeta } from '@/lib/types';
@@ -30,18 +31,25 @@ export function ExpenseComposer() {
 }
 
 function ExpenseForm({ initialGroupId, editing, onClose }: { initialGroupId?: string; editing?: Expense; onClose: () => void }) {
-  const { me, groups, refresh } = useApp();
+  const { me, groups, people, refresh } = useApp();
   const router = useRouter();
   const toast = useToast();
   const sb = supabaseBrowser();
 
   const [groupId, setGroupId] = useState(editing?.group_id ?? initialGroupId ?? groups.find((g) => !g.archived)?.id ?? groups[0]?.id ?? '');
   const group: Group | undefined = groups.find((g) => g.id === groupId);
-  const members = group?.members ?? [];
+  // Editing keeps anyone who has since left the group, so their share isn't quietly handed to someone else
+  const members = useMemo(() => {
+    const list = group?.members ?? [];
+    if (!editing) return list;
+    const ids = new Set([editing.paid_by, ...editing.splits.map((s) => s.user_id)]);
+    list.forEach((m) => ids.delete(m.id));
+    return [...list, ...[...ids].map((id) => people.get(id) ?? { id, full_name: 'Former member', email: '', avatar_url: null })];
+  }, [group, editing, people]);
   const meta: SplitMeta = editing?.split_meta ?? {};
 
   const [description, setDescription] = useState(editing?.description ?? '');
-  const [amount, setAmount] = useState(editing ? String(editing.amount) : '');
+  const [amount, setAmount] = useState(editing ? amountText(toCents(editing.amount), editing.currency) : '');
   const [currency, setCurrency] = useState(editing?.currency ?? group?.default_currency ?? 'CAD');
   const [paidBy, setPaidBy] = useState(editing?.paid_by ?? me.id);
   const [date, setDate] = useState(editing?.spent_on ?? today());
@@ -68,26 +76,27 @@ function ExpenseForm({ initialGroupId, editing, onClose }: { initialGroupId?: st
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupId]);
 
-  const total = toCents(amount || 0);
+  const cents = (v: string | undefined) => amountCents(v || 0, currency);
+  const total = cents(amount);
 
   const result = useMemo((): { splits?: Split[]; error?: string } => {
     if (!group) return { error: 'Pick a group first' };
     if (total <= 0) return { error: 'Enter an amount' };
     try {
-      if (mode === 'equal') return { splits: splitEqual(total, members.map((m) => m.id).filter((id) => participants.includes(id))) };
-      if (mode === 'exact') return { splits: splitExact(total, Object.fromEntries(members.map((m) => [m.id, toCents(exact[m.id] || 0)]))) };
-      if (mode === 'percent') return { splits: splitPercent(total, Object.fromEntries(members.map((m) => [m.id, Number(percent[m.id] || 0)]))) };
-      if (mode === 'shares') return { splits: splitShares(total, Object.fromEntries(members.map((m) => [m.id, Number(shares[m.id] ?? 1)]))) };
-      return { splits: splitItemized(total, items.map((it) => ({ name: it.name, price: toCents(it.price || 0), user_ids: it.user_ids }))) };
+      if (mode === 'equal') return { splits: splitEqual(total, members.map((m) => m.id).filter((id) => participants.includes(id)), currency) };
+      if (mode === 'exact') return { splits: splitExact(total, Object.fromEntries(members.map((m) => [m.id, cents(exact[m.id])]))) };
+      if (mode === 'percent') return { splits: splitPercent(total, Object.fromEntries(members.map((m) => [m.id, Number(percent[m.id] || 0)])), currency) };
+      if (mode === 'shares') return { splits: splitShares(total, Object.fromEntries(members.map((m) => [m.id, Number(shares[m.id] ?? 1)])), currency) };
+      return { splits: splitItemized(total, items.map((it) => ({ name: it.name, price: cents(it.price), user_ids: it.user_ids })), currency) };
     } catch (e) {
       return { error: (e as Error).message };
     }
-  }, [group, total, mode, members, participants, exact, percent, shares, items]);
+  }, [group, total, mode, members, participants, exact, percent, shares, items, currency]);
 
   const shareOf = (id: string) => result.splits?.find((s) => s.user_id === id)?.owed ?? 0;
 
-  const itemsSum = items.reduce((a, it) => a + toCents(it.price || 0), 0);
-  const exactSum = members.reduce((a, m) => a + toCents(exact[m.id] || 0), 0);
+  const itemsSum = items.reduce((a, it) => a + cents(it.price), 0);
+  const exactSum = members.reduce((a, m) => a + cents(exact[m.id]), 0);
   const pctSum = members.reduce((a, m) => a + Number(percent[m.id] || 0), 0);
 
   async function save() {
@@ -142,7 +151,7 @@ function ExpenseForm({ initialGroupId, editing, onClose }: { initialGroupId?: st
     );
   }
 
-  const zero = currency === 'ISK' || currency === 'JPY';
+  const zero = isZeroDecimal(currency);
 
   return (
     <Sheet open onClose={onClose} title={editing ? 'Edit expense' : 'Add expense'}
@@ -185,7 +194,7 @@ function ExpenseForm({ initialGroupId, editing, onClose }: { initialGroupId?: st
             {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
           </select>
           <input inputMode="decimal" className="num flex-1 min-w-0 text-[34px] font-semibold outline-none placeholder:text-hair border-b border-hair focus:border-ink h-14"
-            placeholder={zero ? '0' : '0.00'} value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} />
+            placeholder={zero ? '0' : '0.00'} value={amount} onChange={(e) => setAmount(typedAmount(e.target.value, currency))} />
         </div>
       </div>
 
@@ -327,7 +336,7 @@ function NumIn({ value, onChange, prefix, suffix, label }: { value: string; onCh
     <div className="flex items-center h-10 rounded-xl bg-fill px-2.5 w-[112px] focus-within:bg-white focus-within:ring-2 focus-within:ring-ink/10">
       {prefix && <span className="text-[11px] font-semibold text-sub mr-1">{prefix}</span>}
       <input aria-label={label} inputMode="decimal" className="num w-full bg-transparent outline-none text-right text-[16px]" placeholder="0"
-        value={value} onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, ''))} />
+        value={value} onChange={(e) => onChange(typedAmount(e.target.value))} />
       {suffix && <span className="text-[13px] text-sub ml-0.5">{suffix}</span>}
     </div>
   );

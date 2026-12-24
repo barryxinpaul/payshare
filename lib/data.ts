@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { wholeUnits } from './money';
 import type { Activity, Expense, Group, Payment, Profile } from './types';
 
 type Row = Record<string, any>;
@@ -19,11 +20,11 @@ const EXPENSE_SELECT = '*, expense_splits(user_id, owed)';
 
 function mapExpense(e: Row): Expense {
   const { expense_splits, ...rest } = e;
-  return {
+  return wholeUnits({
     ...(rest as Expense),
     amount: Number(e.amount),
     splits: (expense_splits ?? []).map((s: Row) => ({ user_id: s.user_id, owed: Number(s.owed) })),
-  };
+  });
 }
 
 const mapPayment = (p: Row): Payment => ({ ...(p as Payment), amount: Number(p.amount) });
@@ -31,7 +32,8 @@ const mapPayment = (p: Row): Payment => ({ ...(p as Payment), amount: Number(p.a
 export async function getMyGroups(sb: SupabaseClient, myId: string): Promise<Group[]> {
   const { data, error } = await sb.from('groups').select(GROUP_SELECT).order('created_at', { ascending: false });
   if (error) throw error;
-  return (data ?? []).map((g) => mapGroup(g, myId));
+  // The database still shows a group to whoever created it after they leave
+  return (data ?? []).map((g) => mapGroup(g, myId)).filter((g) => g.members.some((m) => m.id === myId));
 }
 
 export async function getGroup(sb: SupabaseClient, id: string, myId: string): Promise<Group | null> {
@@ -40,15 +42,32 @@ export async function getGroup(sb: SupabaseClient, id: string, myId: string): Pr
   return data ? mapGroup(data, myId) : null;
 }
 
+/** Supabase sends at most this many rows per request. Stopping there would make balances wrong. */
+const PAGE = 1000;
+
+async function everyRow(page: (from: number, to: number) => PromiseLike<{ data: Row[] | null; error: unknown }>): Promise<Row[]> {
+  const out: Row[] = [];
+  for (;;) {
+    const { data, error } = await page(out.length, out.length + PAGE - 1);
+    if (error) throw error;
+    out.push(...(data ?? []));
+    if ((data?.length ?? 0) < PAGE) return out;
+  }
+}
+
 /** Every expense and payment the user can see (all their groups), or one group's. */
 export async function getLedger(sb: SupabaseClient, groupId?: string): Promise<{ expenses: Expense[]; payments: Payment[] }> {
-  let eq = sb.from('expenses').select(EXPENSE_SELECT).order('spent_on', { ascending: false }).order('created_at', { ascending: false });
-  let pq = sb.from('payments').select('*').order('paid_on', { ascending: false }).order('created_at', { ascending: false });
-  if (groupId) { eq = eq.eq('group_id', groupId); pq = pq.eq('group_id', groupId); }
-  const [e, p] = await Promise.all([eq, pq]);
-  if (e.error) throw e.error;
-  if (p.error) throw p.error;
-  return { expenses: (e.data ?? []).map(mapExpense), payments: (p.data ?? []).map(mapPayment) };
+  // id comes last in the order so rows can't shift between pages
+  const expenses = (a: number, b: number) => {
+    const q = sb.from('expenses').select(EXPENSE_SELECT).order('spent_on', { ascending: false }).order('created_at', { ascending: false }).order('id').range(a, b);
+    return groupId ? q.eq('group_id', groupId) : q;
+  };
+  const payments = (a: number, b: number) => {
+    const q = sb.from('payments').select('*').order('paid_on', { ascending: false }).order('created_at', { ascending: false }).order('id').range(a, b);
+    return groupId ? q.eq('group_id', groupId) : q;
+  };
+  const [e, p] = await Promise.all([everyRow(expenses), everyRow(payments)]);
+  return { expenses: e.map(mapExpense), payments: p.map(mapPayment) };
 }
 
 export async function getExpense(sb: SupabaseClient, id: string): Promise<Expense | null> {

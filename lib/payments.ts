@@ -1,3 +1,4 @@
+import { amountText, toCents } from './money';
 import type { PaymentHandles } from './types';
 
 export type Method = {
@@ -27,7 +28,7 @@ export const METHODS: Method[] = [
   },
   {
     key: 'paypal', label: 'PayPal', placeholder: 'paypal.me username', hint: 'The name after paypal.me/',
-    link: (h, amount, cur) => `https://paypal.me/${encodeURIComponent(clean(h).replace(/^https?:\/\/(www\.)?paypal\.me\//, ''))}/${amount.toFixed(2)}${cur}`,
+    link: (h, amount, cur) => `https://paypal.me/${encodeURIComponent(clean(h).replace(/^https?:\/\/(www\.)?paypal\.me\//, ''))}/${amountText(toCents(amount), cur)}${cur}`,
   },
 ];
 
