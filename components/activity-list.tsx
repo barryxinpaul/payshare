@@ -18,7 +18,7 @@ const VERB: Record<Activity['kind'], string> = {
 
 export function ActivityList({ items, showGroup = true }: { items: Activity[]; showGroup?: boolean }) {
   const { me, people } = useApp();
-  if (items.length === 0) return <div className="bg-white rounded-tile"><Empty emoji="🌱" title="Nothing here yet" body="New expenses, payments and comments show up here." /></div>;
+  if (items.length === 0) return <Empty mood="asleep" title="Quiet around here" body="New expenses, payments and comments show up here." />;
 
   return (
     <div className="list">
@@ -41,14 +41,14 @@ export function ActivityList({ items, showGroup = true }: { items: Activity[]; s
                 {showGroup && a.group_name && <span className="text-sub"> in {a.group_emoji} {a.group_name}</span>}
               </p>
               <p className="caption mt-0.5">
-                {a.amount != null && a.currency && <span className="num font-medium text-ink/70">{formatMoney(toCents(a.amount), a.currency)}  </span>}
+                {a.amount != null && a.currency && <span className="num font-semibold text-ink">{formatMoney(toCents(a.amount), a.currency)}  </span>}
                 {timeAgo(a.created_at)}
               </p>
             </div>
           </>
         );
         return linkable ? (
-          <Link key={a.id} href={`/groups/${a.group_id}/expenses/${a.expense_id}`} className="list-row items-start hover:bg-fill/40">{body}</Link>
+          <Link key={a.id} href={`/groups/${a.group_id}/expenses/${a.expense_id}`} className="list-row items-start hover:bg-fill/50">{body}</Link>
         ) : (
           <div key={a.id} className="list-row items-start">{body}</div>
         );

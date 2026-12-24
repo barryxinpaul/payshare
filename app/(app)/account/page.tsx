@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { useApp } from '@/components/app-context';
-import { LargeTitle } from '@/components/shell';
+import { Page, PageTitle } from '@/components/shell';
 import { Avatar, useToast } from '@/components/ui';
 import { METHODS, normalizeHandles } from '@/lib/payments';
 import type { PaymentHandles } from '@/lib/types';
@@ -45,30 +45,28 @@ export default function Account() {
   }
 
   return (
-    <>
-      <LargeTitle title="Account" />
-      <div className="px-5 lg:px-10 mt-3 max-w-xl">
-        <div className="bg-white rounded-tile p-6 flex flex-col items-center text-center">
-          <Avatar p={me} size={84} />
-          <p className="mt-3 text-[20px] font-semibold">{me.full_name}</p>
-          <p className="caption">{me.email}</p>
+    <Page>
+      <PageTitle title="You" />
+        <div className="flex items-center gap-4">
+          <Avatar p={me} size={64} />
+          <div className="min-w-0"><p className="text-[18px] font-semibold truncate">{me.full_name}</p><p className="caption truncate">{me.email}</p></div>
         </div>
 
         <form onSubmit={saveName}>
-          <p className="section-title px-1">Name your friends see</p>
+          <p className="section-title">Name your friends see</p>
           <div className="flex gap-2">
-            <input className="field bg-white flex-1" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label="Display name" />
-            <button className="btn-ink h-12" disabled={name.trim() === me.full_name}>Save</button>
+            <input className="field flex-1" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label="Display name" />
+            <button className="btn-ink h-12" disabled={!name.trim() || name.trim() === me.full_name}>Save</button>
           </div>
         </form>
 
         <form onSubmit={savePay}>
-          <p className="section-title px-1">How friends can pay you</p>
+          <p className="section-title">How friends can pay you</p>
           <div className="list">
             {METHODS.map((m) => (
               <label key={m.key} className="list-row">
-                <span className="w-[118px] shrink-0 text-[15px]">{m.label}</span>
-                <input className="flex-1 min-w-0 bg-transparent outline-none text-[15px] placeholder:text-sub text-right"
+                <span className="w-[118px] shrink-0 text-[15px] font-medium">{m.label}</span>
+                <input className="flex-1 min-w-0 bg-transparent outline-none h-8 text-[16px] placeholder:text-sub text-right"
                   placeholder={m.placeholder} value={handles[m.key] ?? ''} aria-label={m.hint}
                   autoCapitalize="off" autoCorrect="off" spellCheck={false}
                   onChange={(e) => setHandles({ ...handles, [m.key]: e.target.value })} />
@@ -80,10 +78,8 @@ export default function Account() {
         </form>
 
         <div className="list mt-8">
-          <button onClick={signOut} className="list-row w-full text-owe">Sign out</button>
+          <button onClick={signOut} className="list-row w-full text-danger">Sign out</button>
         </div>
-        <p className="caption text-center mt-8">payshare</p>
-      </div>
-    </>
+    </Page>
   );
 }

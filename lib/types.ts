@@ -94,6 +94,13 @@ export const CATEGORIES: { id: string; emoji: string; label: string }[] = [
   { id: 'fun', emoji: '🎟️', label: 'Fun' },
   { id: 'gifts', emoji: '🎁', label: 'Gifts' },
 ];
+/** One tap names the expense and files it. */
+export const QUICK: { label: string; category: string }[] = [
+  { label: 'Dinner', category: 'food' }, { label: 'Groceries', category: 'groceries' }, { label: 'Drinks', category: 'drinks' },
+  { label: 'Taxi', category: 'transport' }, { label: 'Gas', category: 'gas' }, { label: 'Tickets', category: 'fun' },
+  { label: 'Rent', category: 'rent' }, { label: 'Utilities', category: 'utilities' }, { label: 'Hotel', category: 'stay' },
+  { label: 'Flights', category: 'flights' }, { label: 'Gift', category: 'gifts' }, { label: 'Something else', category: 'general' },
+];
 export const categoryEmoji = (id: string) => CATEGORIES.find((c) => c.id === id)?.emoji ?? '🧾';
 
 export const GROUP_EMOJI = ['✨', '🧊', '🏠', '🍜', '✈️', '🏖️', '🎿', '🎉', '🍕', '🚗', '⛺️', '🎓', '🏙️', '🍣', '🎂', '💼'];
