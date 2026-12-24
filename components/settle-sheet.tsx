@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { firstName, friendlyDate, today } from '@/lib/data';
-import { CURRENCIES, amountCents, amountText, formatMoney, fromCents, toCents, typedAmount, type Debt } from '@/lib/money';
+import { CURRENCIES, amountCents, amountText, amountWidth, formatMoney, fromCents, toCents, typedAmount, type Debt } from '@/lib/money';
 import { METHODS, displayHandle, hasHandles } from '@/lib/payments';
 import type { Profile } from '@/lib/types';
 import { useApp } from './app-context';
@@ -20,6 +21,8 @@ export function SettleComposer() {
 function SettleUp({ groupId, debt, onClose }: { groupId: string; debt: Debt; onClose: () => void }) {
   const { me, groups, people, refresh } = useApp();
   const toast = useToast();
+  // Penny is already on Home. There's only one of her.
+  const onHome = usePathname() === '/home';
   const [amount, setAmount] = useState(amountText(debt.amount, debt.currency));
   const [currency, setCurrency] = useState(debt.currency);
   const [date, setDate] = useState(today());
@@ -55,7 +58,7 @@ function SettleUp({ groupId, debt, onClose }: { groupId: string; debt: Debt; onC
   }
 
   return (
-    <Sheet open onClose={onClose} perch={paying ? 'staring' : 'pleased'}
+    <Sheet open onClose={onClose} perch={onHome ? undefined : paying ? 'staring' : 'pleased'}
       title={paying ? `Pay ${name(debt.to)}` : asking ? `${name(debt.from)} owes you` : `${name(debt.from)} pays ${name(debt.to)}`}
       footer={
         <>
@@ -71,8 +74,8 @@ function SettleUp({ groupId, debt, onClose }: { groupId: string; debt: Debt; onC
           {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
         </select>
         <input inputMode="decimal" aria-label="Amount" value={amount} onChange={(e) => { setAmount(typedAmount(e.target.value, currency)); setError(''); }}
-          className="big num h-[68px] min-w-0 text-[52px] font-bold outline-none bg-transparent caret-marmalade"
-          style={{ width: `${Math.min(Math.max(amount.length, 2) * 0.6 + 0.3, 5)}em`, fontSize: amount.length > 8 ? 38 : 52 }} />
+          className="big num h-[68px] min-w-0 text-[52px] font-bold outline-none bg-transparent caret-marmalade border-b-[3px] border-transparent focus:border-marmalade rounded-none"
+          style={{ width: `${amountWidth(amount || '0')}em`, fontSize: amount.length > 9 ? 34 : amount.length > 7 ? 42 : 52 }} />
       </div>
       <p className="flex items-center justify-center gap-1 caption">
         <span className="truncate">{group?.emoji} {group?.name}</span>

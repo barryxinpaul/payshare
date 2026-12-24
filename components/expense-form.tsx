@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { firstName, friendlyDate, today, uploadReceipt } from '@/lib/data';
 import {
-  CURRENCIES, amountCents, amountText, formatMoney, fromCents, isZeroDecimal, splitEqual, splitExact, splitItemized, splitPercent, splitShares,
+  CURRENCIES, amountCents, amountText, amountWidth, formatMoney, fromCents, isZeroDecimal, splitEqual, splitExact, splitItemized, splitPercent, splitShares,
   toCents, typedAmount, type Split,
 } from '@/lib/money';
 import { QUICK, categoryEmoji, coverClass, type Expense, type Group, type SplitMeta } from '@/lib/types';
@@ -284,8 +284,8 @@ function ExpenseForm({ initialGroupId, editing, onClose }: { initialGroupId?: st
             </select>
             <input autoFocus aria-label="Amount" placeholder={zero ? '0' : '0.00'} {...field('amount')}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('what')?.focus(); } }}
-              className="big num min-w-0 h-[76px] text-[60px] font-bold bg-transparent outline-none placeholder:text-[#B9B6AB] caret-marmalade"
-              style={{ width: `${Math.min(Math.max((amount || (zero ? '0' : '0.00')).length, 2) * 0.6 + 0.35, 4.3)}em`, fontSize: amount.length > 7 ? 42 : 60 }} />
+              className="big num min-w-0 h-[76px] text-[60px] font-bold bg-transparent outline-none placeholder:text-[#B9B6AB] caret-marmalade border-b-[3px] border-transparent focus:border-marmalade rounded-none"
+              style={{ width: `${amountWidth(amount || (zero ? '0' : '0.00'))}em`, fontSize: amount.length > 9 ? 34 : amount.length > 7 ? 44 : 60 }} />
           </div>
 
           <div className="flex items-center bg-white rounded-2xl mt-2 border border-hair focus-within:border-ink">

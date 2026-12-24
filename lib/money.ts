@@ -16,6 +16,9 @@ const coin = (currency?: string) => (currency && isZeroDecimal(currency) ? 100 :
 export const amountCents = (text: number | string, currency: string): Cents =>
   Math.round((Number(text || 0) * 100) / coin(currency)) * coin(currency);
 
+/** How wide typed digits are in the display font, in em, so a big amount can sit centered beside its currency. */
+export const amountWidth = (text: string) => [...text].reduce((w, c) => w + (c === '.' ? 0.27 : 0.56), 0.12);
+
 /** Cents to the text an amount field shows. */
 export const amountText = (cents: Cents, currency: string) => fromCents(cents).toFixed(isZeroDecimal(currency) ? 0 : 2);
 

@@ -103,7 +103,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-dvh grid place-items-center px-6">
         <div className="max-w-md text-center">
-          <Penny mood="staring" className="w-40 mx-auto" />
+          <Penny mood="staring" ground className="w-40 mx-auto" />
           <p className="mt-6 font-display text-[24px] font-bold">payshare couldn’t load your data</p>
           <p className="caption mt-2">
             {missingTables
@@ -121,7 +121,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }
 
   if (!me) {
-    return <div className="min-h-dvh grid place-items-center" role="status" aria-label="Loading"><Penny mood="asleep" className="w-28 opacity-60" /></div>;
+    return <div className="min-h-dvh grid place-items-center" role="status" aria-label="Loading"><Penny mood="asleep" ground className="w-28 opacity-60" /></div>;
   }
 
   return (

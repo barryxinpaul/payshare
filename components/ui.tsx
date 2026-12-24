@@ -112,7 +112,7 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
 export function Empty({ mood = 'hello', title, body, children }: { mood?: Mood; title: string; body: string; children?: React.ReactNode }) {
   return (
     <div className="text-center py-12 px-6">
-      <Penny mood={mood} className="w-40 mx-auto" />
+      <Penny mood={mood} ground className="w-44 mx-auto" />
       <p className="mt-6 font-display text-[24px] font-bold leading-tight">{title}</p>
       <p className="mt-2 max-w-[30ch] mx-auto text-sub">{body}</p>
       {children && <div className="mt-6">{children}</div>}
@@ -121,7 +121,7 @@ export function Empty({ mood = 'hello', title, body, children }: { mood?: Mood; 
 }
 
 export function Spinner() {
-  return <div className="py-24 grid place-items-center" role="status" aria-label="Loading"><Penny mood="asleep" className="w-28 opacity-60" /></div>;
+  return <div className="py-24 grid place-items-center" role="status" aria-label="Loading"><Penny mood="asleep" ground className="w-28 opacity-60" /></div>;
 }
 
 /* ───── Toast ───── */

@@ -172,7 +172,7 @@ function GroupList({ groups, me, debts }: { groups: Group[]; me: string; debts: 
               <span className="flex-1 min-w-0">
                 <span className="block font-semibold text-[16px] truncate">{g.name}</span>
                 <span className="block caption truncate">
-                  {net.length === 0 ? 'square' : net.map((x, i) => (
+                  {net.length === 0 ? 'all square' : net.map((x, i) => (
                     <span key={x.c}>{i > 0 && ', '}{x.net > 0 ? 'you’re owed' : 'you owe'} <Money cents={Math.abs(x.net)} currency={x.c} tone="plain" className={`font-semibold ${x.net < 0 ? 'text-owe' : 'text-ink'}`} /></span>
                   ))}
                 </span>
