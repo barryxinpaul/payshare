@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   allocate, splitEqual, splitExact, splitPercent, splitShares, splitItemized,
-  netBalances, pairwiseDebts, simplifyDebts, groupDebts, balancesWith, myTotals,
+  netBalances, pairwiseDebts, simplifyDebts, groupDebts, balancesWith, myTotals, typedAmount, amountCents, wholeUnits, debtBetween,
 } from './money.ts';
 
 const sum = (xs: { owed: number }[]) => xs.reduce((a, b) => a + b.owed, 0);
@@ -92,4 +92,33 @@ test('balancesWith and myTotals', () => {
   const t = myTotals('a', debts);
   assert.deepEqual(t.get('CAD'), { owed: 6000, owe: 0 });
   assert.deepEqual(t.get('ISK'), { owed: 0, owe: 100000 });
+});
+
+test('amounts typed the way people type them', () => {
+  const cases: [string, string, string][] = [
+    ['12.50', 'CAD', '12.50'], ['12,50', 'CAD', '12.50'], ['12,', 'CAD', '12.'], ['.5', 'CAD', '.5'],
+    ['1,250.00', 'CAD', '1250.00'], ['1.250,00', 'EUR', '1250.00'], ['1,250', 'CAD', '1250'], ['$1 250', 'CAD', '1250'],
+    ['1,234,567', 'CAD', '1234567'], ['1.2.3', 'CAD', '1.23'], ['12.345', 'CAD', '12.34'],
+    ['1,250', 'JPY', '1250'], ['1.250', 'JPY', '1250'], ['1250.', 'JPY', '1250'], ['', 'CAD', ''], ['abc', 'CAD', ''],
+  ];
+  for (const [raw, cur, want] of cases) assert.equal(typedAmount(raw, cur), want, `${raw} ${cur}`);
+  // one key at a time, on a keyboard whose decimal key is a comma
+  let s = '';
+  for (const k of '1250,75') s = typedAmount(s + k, 'CAD');
+  assert.equal(s, '1250.75');
+  assert.equal(amountCents('1250.4', 'JPY'), 125000);
+  assert.equal(amountCents('', 'CAD'), 0);
+});
+
+test('old yen shares with fractions are read back as whole yen that still add up', () => {
+  const e = wholeUnits({ amount: 100, currency: 'JPY', splits: [{ user_id: 'c', owed: 33.33 }, { user_id: 'a', owed: 33.34 }, { user_id: 'b', owed: 33.33 }] });
+  assert.deepEqual(e.splits.map((s) => s.owed), [34, 33, 33]);
+  const cad = { amount: 100, currency: 'CAD', splits: [{ user_id: 'a', owed: 33.34 }] };
+  assert.equal(wholeUnits(cad), cad);
+});
+
+test('settling one currency never picks up the debt in another', () => {
+  const debts = [{ from: 'b', to: 'a', amount: 9000, currency: 'CAD' }, { from: 'a', to: 'b', amount: 600000, currency: 'JPY' }];
+  assert.equal(debtBetween(debts, 'a', 'b', 'JPY')!.amount, 600000);
+  assert.equal(debtBetween(debts, 'a', 'b', 'USD'), undefined);
 });
