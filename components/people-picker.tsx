@@ -90,8 +90,7 @@ export function PeoplePicker({ value, onChange, exclude = [], excludeEmails = []
         placeholder={friends.length ? 'Or type emails' : 'Their emails, spaces between'} aria-label="Friends’ emails"
         className={`field ${friends.length || value.emails.length ? 'mt-3' : ''}`} value={value.draft ?? ''}
         onChange={(e) => (/[\s,;]/.test(e.target.value) ? commit(e.target.value, false) : (setError(''), onChange({ ...value, draft: e.target.value })))}
-        onKeyDown={(e) => { if (e.key === 'Enter' && value.draft) { e.preventDefault(); commit(value.draft, true); } }}
-        onBlur={() => value.draft && isEmail(value.draft) && commit(value.draft, true)} />
+        onKeyDown={(e) => { if (e.key === 'Enter' && value.draft) { e.preventDefault(); commit(value.draft, true); } }} />
       {error
         ? <p role="alert" className="text-[14px] font-medium text-danger mt-2 px-1">{error}</p>
         : <p className="caption mt-2 px-1">New to payshare? They’re in the moment they sign in with that email.</p>}
