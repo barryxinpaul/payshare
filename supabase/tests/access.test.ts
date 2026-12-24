@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 if (!process.env.PGHOST?.startsWith('/tmp/')) throw new Error('Run this through supabase/tests/run.sh, which makes its own database');
 const env = { PATH: process.env.PATH, PGHOST: process.env.PGHOST, PGUSER: 'postgres' } as unknown as NodeJS.ProcessEnv;
 const file = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
-/** schema.sql as it was on main before hardening.sql existed */
+/** An existing database, to test the upgrade on */
 const original = () => execFileSync('git', ['show', '6847b9f:supabase/schema.sql'], { encoding: 'utf8' });
 
 const VARIANTS: Record<string, () => string[]> = process.env.VARIANTS === 'before'
@@ -130,7 +130,6 @@ for (const [variant, scripts] of Object.entries(VARIANTS)) describe(variant, () 
     cannot(ana, `with x as (delete from comments where user_id = '${ben}' returning 1) select count(*) from x`, 'ana deletes ben’s comment');
   });
 
-  // ───────── what hardening.sql fixes ─────────
   test('a member can’t make themselves the owner, or choose the invite code', (t) => {
     t.after(() => admin(`update groups set created_by = '${ana}' where id = '${G}'`));
     cannot(ben, `update groups set created_by = '${ben}' where id = '${G}' returning 1`, 'ben takes over the group');

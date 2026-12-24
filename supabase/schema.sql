@@ -472,8 +472,7 @@ grant execute on function public.add_members(uuid, uuid[], text[]) to authentica
 grant execute on function public.is_empty_group(uuid)  to authenticated;
 grant execute on function public.in_ledger(uuid, uuid)  to authenticated;
 
--- Only these columns can be changed from the app. Letting people edit profiles.email would let them receive
--- group invites meant for someone else; groups.created_by would let any member take over a group and delete it.
+-- Only these columns can be changed from the app.
 revoke update on public.profiles from anon, authenticated;
 revoke update on public.groups   from anon, authenticated;
 grant update (full_name, avatar_url, payment_handles) on public.profiles to authenticated;

@@ -23,8 +23,7 @@ grant execute on function public.reset_invite(uuid)    to authenticated;
 grant execute on function public.preview_invite(text)  to anon, authenticated;
 grant execute on function public.save_expense(uuid, uuid, text, numeric, text, uuid, date, text, text, jsonb, text, text, jsonb) to authenticated;
 
--- Only these columns can be changed from the app. Letting people edit profiles.email would let them receive
--- group invites meant for someone else; groups.created_by would let any member take over a group and delete it.
+-- Only these columns can be changed from the app.
 revoke update on public.profiles from anon, authenticated;
 revoke update on public.groups   from anon, authenticated;
 grant update (full_name, avatar_url, payment_handles) on public.profiles to authenticated;

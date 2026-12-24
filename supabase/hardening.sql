@@ -1,10 +1,5 @@
--- Closes gaps in who can change what on an existing payshare database.
+-- Tightens database access rules on an existing payshare database.
 -- Run once in Supabase → SQL Editor, after any other files here. Safe to run again. It changes no saved data.
---
--- Before this, any member could take over a group and delete it, anyone could set their profile email to
--- someone else's and receive their invites, an expense could be saved with shares a cent off or with a
--- negative share, expenses and payments could name people outside the group, and whoever made a group could
--- still see its invite code and delete it after leaving.
 
 begin;
 
@@ -102,8 +97,7 @@ create policy "members record payments" on public.payments for insert
 grant execute on function public.is_empty_group(uuid)  to authenticated;
 grant execute on function public.in_ledger(uuid, uuid)  to authenticated;
 
--- Only these columns can be changed from the app. Letting people edit profiles.email would let them receive
--- group invites meant for someone else; groups.created_by would let any member take over a group and delete it.
+-- Only these columns can be changed from the app.
 revoke update on public.profiles from anon, authenticated;
 revoke update on public.groups   from anon, authenticated;
 grant update (full_name, avatar_url, payment_handles) on public.profiles to authenticated;
