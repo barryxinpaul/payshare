@@ -1,0 +1,62 @@
+{
+ "phone/group": {
+  "taps": 3,
+  "keys": 42,
+  "scrolls": 0,
+  "seconds": 16.6
+ },
+ "phone/equal": {
+  "taps": 3,
+  "keys": 5,
+  "scrolls": 0,
+  "seconds": 5.5
+ },
+ "phone/items": {
+  "taps": 9,
+  "keys": 8,
+  "scrolls": 0,
+  "seconds": 12.4
+ },
+ "phone/owe": {
+  "taps": 0,
+  "keys": 0,
+  "scrolls": 0,
+  "seconds": 0.6
+ },
+ "phone/settle": {
+  "taps": 2,
+  "keys": 0,
+  "scrolls": 0,
+  "seconds": 2.6
+ },
+ "laptop/group": {
+  "taps": 3,
+  "keys": 42,
+  "scrolls": 0,
+  "seconds": 15.5
+ },
+ "laptop/equal": {
+  "taps": 3,
+  "keys": 5,
+  "scrolls": 0,
+  "seconds": 5.0
+ },
+ "laptop/items": {
+  "taps": 9,
+  "keys": 8,
+  "scrolls": 0,
+  "seconds": 11.5
+ },
+ "laptop/owe": {
+  "taps": 0,
+  "keys": 0,
+  "scrolls": 0,
+  "seconds": 0.6
+ },
+ "laptop/settle": {
+  "taps": 2,
+  "keys": 0,
+  "scrolls": 0,
+  "seconds": 2.5
+ }
+}
