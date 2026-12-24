@@ -71,7 +71,7 @@ export default function NewGroup() {
             <div className="flex justify-between max-w-[360px] mt-5">
               {COVERS.map((c) => (
                 <button key={c} type="button" onClick={() => setColor(c)} aria-label={c} aria-pressed={color === c}
-                  className={`h-11 w-11 rounded-full ${coverClass[c]} ${color === c ? 'ring-[3px] ring-offset-2 ring-offset-canvas ring-ink' : ''}`} />
+                  className={`h-10 w-10 rounded-full ${coverClass[c]} ${color === c ? 'ring-[3px] ring-offset-2 ring-offset-canvas ring-ink' : ''}`} />
               ))}
             </div>
             <label className="flex items-center justify-between mt-5 bg-white rounded-2xl px-4 h-14">Main currency

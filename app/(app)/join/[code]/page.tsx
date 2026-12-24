@@ -24,7 +24,7 @@ export default function Join() {
   }, [code]);
 
   if (preview === undefined) return <Spinner />;
-  if (preview === null) return <Empty mood="staring" title="This link has expired" body="Someone made a new one. Ask whoever sent it for the current link."><Link href="/home" className="btn-soft">Go home</Link></Empty>;
+  if (preview === null) return <Empty mood="staring" title="This link doesn’t work" body="It may have been replaced. Ask whoever sent it for the current one."><Link href="/home" className="btn-soft">Go home</Link></Empty>;
 
   const already = groups.some((g) => g.id === preview.id);
 

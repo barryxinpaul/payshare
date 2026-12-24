@@ -93,7 +93,7 @@ export function PeoplePicker({ value, onChange, exclude = [], excludeEmails = []
         onKeyDown={(e) => { if (e.key === 'Enter' && value.draft) { e.preventDefault(); commit(value.draft, true); } }} />
       {error
         ? <p role="alert" className="text-[14px] font-medium text-danger mt-2 px-1">{error}</p>
-        : <p className="caption mt-2 px-1">New to payshare? They’re in the moment they sign in with that email.</p>}
+        : <p className="caption mt-2 px-1">New to payshare? They’ll join when they first sign in with that email.</p>}
     </div>
   );
 }

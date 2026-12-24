@@ -170,13 +170,13 @@ function Feed({ group, expenses, payments }: { group: Group; expenses: Expense[]
             {list.map((it) => it.kind === 'expense' ? (
               <ExpenseRow key={it.e.id} e={it.e} me={me.id} payerName={who(it.e.paid_by)} />
             ) : (
-              <button key={it.p.id} className="list-row w-full text-left hover:bg-fill/50" onClick={() => setRemoving(it.p)}
-                aria-label={`${who(it.p.from_user)} paid ${who(it.p.to_user)} ${formatMoney(toCents(it.p.amount), it.p.currency)}. Remove`}>
+              <button key={it.p.id} className="list-row w-full text-left hover:bg-fill/50" onClick={() => setRemoving(it.p)}>
                 <DateChip iso={it.p.paid_on} />
                 <span className="flex-1 min-w-0 text-[15px] text-sub">
                   {who(it.p.from_user)} paid {who(it.p.to_user).replace(/^You$/, 'you')}
                 </span>
                 <span className="num text-[15px] text-sub">{formatMoney(toCents(it.p.amount), it.p.currency)}</span>
+                <span className="sr-only">Remove</span>
               </button>
             ))}
           </div>
@@ -431,7 +431,7 @@ function SettingsSheet({ onClose, group }: { onClose: () => void; group: Group }
       <div className="flex justify-between max-w-[360px]">
         {COVERS.map((c) => (
           <button key={c} type="button" onClick={() => setColor(c)} aria-label={c} aria-pressed={color === c}
-            className={`h-11 w-11 rounded-full ${coverClass[c]} ${color === c ? 'ring-2 ring-offset-2 ring-offset-canvas ring-ink' : ''}`} />
+            className={`h-10 w-10 rounded-full ${coverClass[c]} ${color === c ? 'ring-2 ring-offset-2 ring-offset-canvas ring-ink' : ''}`} />
         ))}
       </div>
       <p className="section-title">Options</p>

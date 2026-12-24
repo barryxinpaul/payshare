@@ -46,10 +46,10 @@ def no_ghost_yen(p):
     """Old yen expenses saved as ¥33.33 can still be settled to nothing."""
     p.goto(a.base + '/groups/g-1')
     for _ in range(6):
-        b = p.get_by_role('button', name='Settle', exact=True).locator('visible=true')
+        b = p.locator('aside').last.get_by_role('button', name='Settle')
         p.wait_for_timeout(400)
         if not b.count(): break
-        b.first.click(); p.get_by_role('dialog').get_by_role('button', name='Record payment').click()
+        b.first.click(); p.get_by_role('dialog').locator('.btn-main').click()
         p.get_by_role('dialog').wait_for(state='detached')
     else:
         raise AssertionError('six payments later there is still something to settle: ' + p.locator('aside').last.inner_text()[-120:])
@@ -60,7 +60,21 @@ def left_group(p):
     assert not p.locator('main').get_by_text('Cabin weekend').count(), 'the group is still listed'
 
 
-CASES = [(typing_starts, 'friends'), (comma_decimal, 'friends'), (big_ledger, 'busy'), (right_currency, 'currencies'), (no_ghost_yen, 'currencies'), (left_group, 'left')]
+def email_in_the_box(p):
+    """An email typed but not confirmed still gets added when the group is created."""
+    p.goto(a.base + '/groups/new'); p.get_by_label('Group name').fill('Lake trip')
+    p.get_by_label('Friends’ emails').press_sequentially('zoe@example.com')
+    p.get_by_role('button', name='Create group').click()
+    p.get_by_text('1 invited').wait_for()
+
+def undo_payment(p):
+    """A payment recorded by mistake can be taken back."""
+    p.get_by_role('button', name='Pay Maya').click(); p.get_by_role('button', name='I paid Maya').click()
+    p.get_by_role('button', name='Pay Maya').wait_for(state='detached')
+    p.get_by_role('button', name='Undo').click(); p.get_by_role('button', name='Pay Maya').wait_for()
+
+
+CASES = [(email_in_the_box, 'friends'), (undo_payment, 'friends'), (typing_starts, 'friends'), (comma_decimal, 'friends'), (big_ledger, 'busy'), (right_currency, 'currencies'), (no_ghost_yen, 'currencies'), (left_group, 'left')]
 failed = 0
 with sync_playwright() as pw:
     br = pw.chromium.launch(executable_path=a.chrome)

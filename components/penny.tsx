@@ -9,7 +9,7 @@ const COAT = '#FF9F2E', STRIPE = '#D9700B', INK = '#1D1B16', CREAM = '#FFF3E0';
 export function Penny({ mood, className = '', title, ground = false }: { mood: Mood; className?: string; title?: string; ground?: boolean }) {
   return (
     <svg viewBox="0 0 240 146" className={className} style={{ overflow: 'visible' }} role={title ? 'img' : undefined} aria-hidden={title ? undefined : true} aria-label={title}>
-      {ground && <path d="M4 120h232" stroke={INK} strokeWidth="3" strokeLinecap="round" />}
+      {ground && <path d="M-16 120h278" stroke={INK} strokeWidth="3" strokeLinecap="round" />}
       <g className="penny-tail">
         <path d="M203 108c26-2 33 14 27 28-3 8-11 10-15 5" fill="none" stroke={COAT} strokeWidth="15" strokeLinecap="round" />
         <path d="M229 137c-3 7-10 9-14 4" fill="none" stroke={STRIPE} strokeWidth="15" strokeLinecap="round" />

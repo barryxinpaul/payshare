@@ -41,6 +41,7 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
   .title { @apply font-display font-bold text-[32px] leading-[1.05] tracking-tight; }
 }
 
+@layer components {
 /* A torn receipt: white above, zigzag along the bottom */
 .torn {
   --t: 9px;
@@ -51,6 +52,7 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
           mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(var(--t) * 2) 100%;
 }
 .perforated { border-top: 2px dashed #E3E1D9; }
+}
 
 /* Penny */
 @keyframes penny-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.08); } }

@@ -311,12 +311,12 @@ function ExpenseForm({ initialGroupId, editing, onClose }: { initialGroupId?: st
           </div>
 
           <div className="mt-3 divide-y divide-hair">
-            <button type="button" className={row} onClick={() => setView('payer')} aria-label={`Paid by ${nameOf(paidBy)}. Change`}>
+            <button type="button" className={row} onClick={() => setView('payer')}>
               <span className="text-sub flex-1">Paid by</span>
               <Avatar p={members.find((m) => m.id === paidBy)} size={26} /><span className="font-semibold">{nameOf(paidBy)}</span>
               <Icon name="chevron" size={16} className="text-sub" />
             </button>
-            <button type="button" className={row} onClick={() => setView('split')} aria-label={`Split ${splitLabel}. Change`}>
+            <button type="button" className={row} onClick={() => setView('split')}>
               <span className="text-sub flex-1">Split</span>
               <span className="font-semibold">{splitLabel}</span>
               <Icon name="chevron" size={16} className="text-sub" />

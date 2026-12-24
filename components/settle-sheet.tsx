@@ -89,7 +89,7 @@ function SettleUp({ groupId, debt, onClose }: { groupId: string; debt: Debt; onC
 
       {paying && <PayThem them={people.get(debt.to)} name={name(debt.to)} cents={cents} currency={currency} groupName={group?.name ?? ''} />}
       {asking && <AskThem me={me} name={name(debt.from)} cents={cents} currency={currency} groupName={group?.name ?? ''} onClose={onClose} />}
-      <p className="caption mt-3 text-center">payshare keeps the tab. The money moves in your own app.</p>
+      <p className="caption mt-3 text-center">No money moves through payshare.</p>
     </Sheet>
   );
 }
@@ -102,7 +102,7 @@ function PayThem({ them, name, cents, currency, groupName }: { them?: Profile; n
   if (!hasHandles(h)) {
     return (
       <div className="mt-2 bg-white rounded-2xl p-5 text-center">
-        <p className="font-semibold">{name} hasn’t said how to pay them</p>
+        <p className="font-semibold">{name} hasn’t added payment details</p>
         <p className="caption mt-1">They can add e-Transfer, Venmo and others on their Account page.</p>
       </div>
     );

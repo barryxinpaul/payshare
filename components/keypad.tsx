@@ -26,7 +26,7 @@ export function Keypad({ onKey, decimals = true }: { onKey: (k: string) => void;
         <button key={k} type="button" tabIndex={-1} disabled={k === '.' && !decimals}
           aria-label={k === '.' ? 'Decimal point' : k === 'erase' ? 'Delete' : k}
           onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={() => onKey(k)}
-          className="h-[50px] rounded-2xl grid place-items-center font-display text-[25px] font-semibold active:bg-hair disabled:opacity-0">
+          className="h-[clamp(42px,6.2dvh,52px)] rounded-2xl grid place-items-center font-display text-[25px] font-semibold active:bg-hair disabled:opacity-0">
           {k === 'erase' ? <Icon name="erase" size={24} stroke={2} /> : k === '.' ? '·' : k}
         </button>
       ))}

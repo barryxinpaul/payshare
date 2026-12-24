@@ -57,8 +57,10 @@ export default function Friends() {
                     {byGroup.map((b, i) => (
                       <div key={i} className="flex items-center gap-3 py-1.5">
                         <span className={`w-8 h-8 rounded-[10px] ml-1 grid place-items-center text-[15px] shrink-0 ${coverClass[b.g.color]}`}>{b.g.emoji}</span>
-                        <Link href={`/groups/${b.g.id}`} className="flex-1 min-w-0 truncate h-11 leading-[44px] text-[15px]">{b.g.name}</Link>
-                        <span className={`text-[15px] ${b.v < 0 ? 'text-owe' : ''}`}><span className="caption">{b.v < 0 ? 'you owe ' : 'owes you '}</span><Money cents={Math.abs(b.v)} currency={b.cur} tone="plain" className="font-semibold" /></span>
+                        <Link href={`/groups/${b.g.id}`} className="flex-1 min-w-0 min-h-[44px]">
+                          <span className="block truncate text-[15px]">{b.g.name}</span>
+                          <span className={`block text-[14px] ${b.v < 0 ? 'text-owe' : ''}`}>{b.v < 0 ? 'you owe' : 'owes you'} <Money cents={Math.abs(b.v)} currency={b.cur} tone="plain" className="font-semibold" /></span>
+                        </Link>
                         {b.debt && <button onClick={() => openSettle({ groupId: b.g.id, debt: b.debt! })} className="pill bg-fill">Settle</button>}
                       </div>
                     ))}

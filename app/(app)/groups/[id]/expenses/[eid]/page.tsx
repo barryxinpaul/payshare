@@ -127,7 +127,7 @@ export default function ExpensePage() {
           ))}
           <form onSubmit={post} className="flex items-center gap-2 px-3 py-2">
             <input value={draft} onChange={(ev) => setDraft(ev.target.value)} placeholder="Add a comment" maxLength={1000}
-              className="flex-1 h-11 bg-fill rounded-full px-4 outline-none text-[16px]" aria-label="Comment" />
+              className="flex-1 h-11 bg-fill rounded-full px-4 outline-none text-[16px] placeholder:text-sub border border-transparent focus:border-ink" aria-label="Comment" />
             <button aria-label="Post comment" disabled={!draft.trim()} className="h-11 w-11 rounded-full bg-ink text-white grid place-items-center disabled:opacity-30"><Icon name="send" size={18} stroke={2.2} /></button>
           </form>
         </div>
