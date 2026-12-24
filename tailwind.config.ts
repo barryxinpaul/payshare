@@ -1,29 +1,32 @@
 import type { Config } from 'tailwindcss';
 export default {
-  content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}'],
+  content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}', './lib/types.ts'],
   theme: {
     extend: {
       colors: {
-        canvas: '#F5F6F8',
-        ink: '#1C1C1E',
-        sub: '#86868B',
-        hair: '#E5E5EA',
-        fill: '#EEEFF2',
-        owed: '#14A06C',
-        owe: '#F2602A',
+        canvas: '#F5F5F1',
+        ink: '#1D1B16',
+        sub: '#66635A',
+        hair: '#E3E1D9',
+        fill: '#EDECE6',
+        // The one accent, and the darker shade of it that is readable as text
+        marmalade: { DEFAULT: '#FF9F2E', soft: '#FFE8CA', deep: '#964700' },
+        owed: '#1D1B16',
+        owe: '#964700',
+        danger: '#B3261E',
         cover: {
-          tide: '#CFE3F5', moss: '#D8EBC6', peach: '#FBDCC9', lilac: '#E2DAF5',
-          sand: '#F1E6CF', rose: '#F7D5E0', fog: '#DCE1E8',
+          tide: '#CFE0EE', moss: '#D6E6C8', peach: '#F8DCCB', lilac: '#DFD9F0',
+          sand: '#EFE4CC', rose: '#F3D5DE', fog: '#DBDFE4',
         },
       },
       fontFamily: {
-        sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Text"', '"Segoe UI"', 'Inter', 'system-ui', 'sans-serif'],
-        round: ['ui-rounded', '"SF Pro Rounded"', '-apple-system', '"Nunito"', 'system-ui', 'sans-serif'],
+        sans: ['"Figtree Variable"', 'system-ui', 'sans-serif'],
+        display: ['"Gabarito Variable"', '"Figtree Variable"', 'system-ui', 'sans-serif'],
       },
       borderRadius: { tile: '22px', sheet: '28px' },
       boxShadow: {
-        sheet: '0 -8px 40px rgba(28,28,30,.12)',
-        lift: '0 1px 2px rgba(28,28,30,.06), 0 8px 24px rgba(28,28,30,.06)',
+        sheet: '0 -8px 40px rgba(29,27,22,.14)',
+        lift: '0 1px 2px rgba(29,27,22,.05), 0 10px 30px rgba(29,27,22,.07)',
       },
       keyframes: {
         rise: { from: { transform: 'translateY(100%)' }, to: { transform: 'translateY(0)' } },
@@ -31,9 +34,9 @@ export default {
         fade: { from: { opacity: '0' }, to: { opacity: '1' } },
       },
       animation: {
-        rise: 'rise .32s cubic-bezier(.2,.9,.3,1)',
-        pop: 'pop .22s cubic-bezier(.2,.9,.3,1)',
-        fade: 'fade .2s ease-out',
+        rise: 'rise .26s cubic-bezier(.2,.9,.3,1)',
+        pop: 'pop .2s cubic-bezier(.2,.9,.3,1)',
+        fade: 'fade .16s ease-out',
       },
     },
   },

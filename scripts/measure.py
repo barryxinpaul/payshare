@@ -36,8 +36,10 @@ class Person:
         loc = loc.first
         loc.wait_for()
         time.sleep(TAP)
-        box, h = loc.bounding_box(), self.p.viewport_size['height']
-        if box['y'] < 0 or box['y'] + box['height'] > h + 1:
+        # Off screen, or behind something such as a sticky button
+        if not loc.evaluate('''e => { const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+              if (r.top < 0 || r.bottom > innerHeight + 1) return false;
+              const hit = document.elementFromPoint(x, y); return !!hit && (e.contains(hit) || hit.contains(e)); }'''):
             self.scrolls += 1
             loc.scroll_into_view_if_needed()
         loc.tap() if self.size == 'phone' else loc.click()

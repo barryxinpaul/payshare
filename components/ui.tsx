@@ -4,12 +4,13 @@ import { useEffect, useRef, useState, createContext, useContext, useCallback } f
 import { createPortal } from 'react-dom';
 import type { Profile } from '@/lib/types';
 import { formatMoney, type Cents } from '@/lib/money';
+import { Penny, type Mood } from './penny';
 
 export function Logo({ small = false }: { small?: boolean }) {
   return (
     <div className="flex items-center gap-2">
-      <img src="/icon.svg" alt="" className={small ? 'w-7 h-7' : 'w-9 h-9'} />
-      <span className={`${small ? 'text-[17px]' : 'text-[20px]'} font-bold tracking-tight`}>payshare</span>
+      <img src="/icon.svg" alt="" className={small ? 'w-8 h-8 rounded-[10px]' : 'w-9 h-9 rounded-[11px]'} />
+      <span className={`${small ? 'text-[19px]' : 'text-[22px]'} font-display font-bold tracking-tight`}>payshare</span>
     </div>
   );
 }
@@ -41,42 +42,53 @@ export function AvatarStack({ people, max = 4, size = 26 }: { people: Profile[];
   );
 }
 
-/** Colored amount: green when you're owed, orange when you owe. */
+/** An amount. What you owe is in the accent, everything else is ink. */
 export function Money({ cents, currency, className = '', tone = 'auto' }: { cents: Cents; currency: string; className?: string; tone?: 'auto' | 'plain' }) {
-  const color = tone === 'plain' ? '' : cents > 0 ? 'text-owed' : cents < 0 ? 'text-owe' : 'text-sub';
+  const color = tone === 'plain' ? '' : cents < 0 ? 'text-owe' : cents === 0 ? 'text-sub' : '';
   return <span className={`num ${color} ${className}`}>{formatMoney(cents, currency)}</span>;
 }
 
-/** Bottom sheet on phones, centered card on larger screens. */
-export function Sheet({ open, onClose, title, children, action }: {
-  open: boolean; onClose: () => void; title: string; children: React.ReactNode; action?: React.ReactNode;
+const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select, textarea';
+
+/** Bottom sheet on phones, centered card on larger screens. The footer stays put while the rest scrolls. */
+export function Sheet({ open, onClose, title, children, footer, back, full = false, perch }: {
+  open: boolean; onClose: () => void; title: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode;
+  back?: () => void; full?: boolean; perch?: Mood;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
-  close.current = onClose;
+  close.current = back ?? onClose;
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
+    const before = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('[role=alertdialog]')) return;
+      if (e.key === 'Escape') return close.current();
+      if (e.key !== 'Tab' || !panel.current) return;
+      const all = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent);
+      const [first, last] = [all[0], all[all.length - 1]];
+      if (e.shiftKey ? document.activeElement === first : document.activeElement === last) { e.preventDefault(); (e.shiftKey ? last : first)?.focus(); }
+    };
     document.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     // Leave the cursor alone if a field inside already has it
     if (!panel.current?.contains(document.activeElement)) panel.current?.focus();
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; before?.focus?.(); };
   }, [open]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal aria-label={title}>
-      <div className="absolute inset-0 bg-black/25 animate-fade" onClick={onClose} />
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal aria-label={typeof title === 'string' ? title : 'Add expense'}>
+      <div className="absolute inset-0 bg-ink/35 animate-fade" onClick={onClose} />
       <div ref={panel} tabIndex={-1}
-        className="relative w-full sm:max-w-lg max-h-[92dvh] flex flex-col bg-canvas rounded-t-sheet sm:rounded-sheet shadow-sheet animate-rise sm:animate-pop outline-none">
-        <div className="sm:hidden mx-auto mt-2 h-1.5 w-10 rounded-full bg-black/15" />
-        <header className="grid grid-cols-[1fr_auto_1fr] items-center px-4 pt-3 pb-2">
-          <button onClick={onClose} className="justify-self-start text-[17px] text-ink/70 px-1">Cancel</button>
-          <h2 className="text-[17px] font-semibold">{title}</h2>
-          <div className="justify-self-end">{action}</div>
+        className={`relative w-full sm:max-w-[460px] flex flex-col bg-canvas rounded-t-sheet sm:rounded-sheet shadow-sheet animate-rise sm:animate-pop outline-none ${full ? 'h-[calc(100dvh-10px)] sm:h-auto sm:max-h-[92dvh]' : 'max-h-[88dvh]'}`}>
+        {perch && <Penny mood={perch} className="absolute w-[132px] right-6 bottom-full mb-[-14px] pointer-events-none" />}
+        <header className="flex items-center gap-2 px-2 pt-2 shrink-0">
+          <button onClick={back ?? onClose} aria-label={back ? 'Back' : 'Close'} className="h-11 w-11 rounded-full grid place-items-center hover:bg-fill shrink-0"><Icon name={back ? 'back' : 'x'} size={22} stroke={2.2} /></button>
+          <div className="flex-1 min-w-0 pr-[52px] text-center text-[16px] font-semibold truncate">{title}</div>
         </header>
-        <div className="overflow-y-auto px-4 pb-6 pb-safe">{children}</div>
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-4">{children}</div>
+        {footer && <div className="shrink-0 px-4 pt-2 pb-4"><div className="pb-safe">{footer}</div></div>}
       </div>
     </div>
   );
@@ -86,10 +98,10 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
   value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex p-1 rounded-xl bg-fill">
+    <div role="radiogroup" aria-label={label} className="flex p-1 rounded-full bg-fill">
       {options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)}
-          className={`flex-1 h-8 rounded-[9px] text-[13px] font-medium transition ${value === o.value ? 'bg-white shadow-sm text-ink' : 'text-ink/60'}`}>
+          className={`flex-1 h-10 rounded-full text-[14px] font-semibold transition ${value === o.value ? 'bg-ink text-white' : 'text-sub'}`}>
           {o.label}
         </button>
       ))}
@@ -97,43 +109,49 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
   );
 }
 
-export function Empty({ emoji, title, body, children }: { emoji: string; title: string; body: string; children?: React.ReactNode }) {
+export function Empty({ mood = 'hello', title, body, children }: { mood?: Mood; title: string; body: string; children?: React.ReactNode }) {
   return (
-    <div className="text-center py-16 px-6">
-      <div className="text-[44px]">{emoji}</div>
-      <p className="mt-3 text-[17px] font-semibold">{title}</p>
-      <p className="caption mt-1 max-w-xs mx-auto">{body}</p>
-      {children && <div className="mt-5">{children}</div>}
+    <div className="text-center py-12 px-6">
+      <Penny mood={mood} className="w-40 mx-auto" />
+      <p className="mt-6 font-display text-[24px] font-bold leading-tight">{title}</p>
+      <p className="mt-2 max-w-[30ch] mx-auto text-sub">{body}</p>
+      {children && <div className="mt-6">{children}</div>}
     </div>
   );
 }
 
 export function Spinner() {
-  return <div className="py-20 grid place-items-center"><span className="h-6 w-6 rounded-full border-2 border-hair border-t-ink animate-spin" /></div>;
+  return <div className="py-24 grid place-items-center" role="status" aria-label="Loading"><Penny mood="asleep" className="w-28 opacity-60" /></div>;
 }
 
 /* ───── Toast ───── */
-const ToastCtx = createContext<(msg: string) => void>(() => {});
+type ToastAction = { label: string; run: () => void };
+const ToastCtx = createContext<(msg: string, action?: ToastAction) => void>(() => {});
 export const useToast = () => useContext(ToastCtx);
 export function ToastProvider({ children }: { children: React.ReactNode }) {
-  const [msg, setMsg] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ msg: string; action?: ToastAction } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const show = useCallback((m: string) => {
-    setMsg(m);
+  const show = useCallback((msg: string, action?: ToastAction) => {
+    setToast({ msg, action });
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setMsg(null), 2400);
+    timer.current = setTimeout(() => setToast(null), action ? 7000 : 2600);
   }, []);
   return (
     <ToastCtx.Provider value={show}>
       {children}
-      <div aria-live="polite" className="fixed z-[60] left-0 right-0 bottom-24 lg:bottom-8 flex justify-center pointer-events-none">
-        {msg && <div className="animate-pop rounded-full bg-ink text-white text-[15px] font-medium px-5 py-3 shadow-lift">{msg}</div>}
+      <div aria-live="polite" className="fixed z-[60] left-4 right-4 bottom-[104px] lg:bottom-8 flex justify-center pointer-events-none">
+        {toast && (
+          <div className="animate-pop rounded-full bg-ink text-white text-[15px] font-medium pl-5 pr-5 min-h-[48px] flex items-center gap-4 shadow-lift pointer-events-auto">
+            {toast.msg}
+            {toast.action && <button className="h-11 -mr-2 px-2 font-semibold text-marmalade" onClick={() => { toast.action!.run(); setToast(null); }}>{toast.action.label}</button>}
+          </div>
+        )}
       </div>
     </ToastCtx.Provider>
   );
 }
 
-/* ───── Icons (SF Symbols-ish, 1.8 stroke) ───── */
+/* ───── Icons ───── */
 const paths: Record<string, string> = {
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   groups: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
@@ -150,9 +168,13 @@ const paths: Record<string, string> = {
   check: 'm5 12.5 4.5 4.5L19 7.5',
   x: 'M6 6l12 12M18 6 6 18',
   send: 'M5 12h14M13 6l6 6-6 6',
+  erase: 'M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7zM12 9.5l5 5M17 9.5l-5 5',
+  calendar: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4',
+  note: 'M5 4h14v12l-4 4H5zM9 9h6M9 13h4',
+  people: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M19 8v6M16 11h6',
   archive: 'M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4',
 };
-export function Icon({ name, size = 22, className = '', stroke = 1.8 }: { name: keyof typeof paths | string; size?: number; className?: string; stroke?: number }) {
+export function Icon({ name, size = 22, className = '', stroke = 1.9 }: { name: keyof typeof paths | string; size?: number; className?: string; stroke?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke}
       strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
@@ -164,7 +186,7 @@ export function Icon({ name, size = 22, className = '', stroke = 1.8 }: { name: 
 export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}
-      className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors ${on ? 'bg-owed' : 'bg-hair'}`}>
+      className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors ${on ? 'bg-ink' : 'bg-[#8D8A80]'}`}>
       <span className={`absolute top-[2px] h-[27px] w-[27px] rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-[2px]'}`} />
     </button>
   );
@@ -192,14 +214,14 @@ export function ConfirmDialog({ open, title, body, confirmLabel, destructive = t
   }
   return createPortal(
     <div className="fixed inset-0 z-[70] grid place-items-center px-6" role="alertdialog" aria-modal aria-label={title}>
-      <div className="absolute inset-0 bg-black/40 animate-fade" onClick={() => !busy && onCancel()} />
+      <div className="absolute inset-0 bg-ink/45 animate-fade" onClick={() => !busy && onCancel()} />
       <div className="relative w-full max-w-sm bg-white rounded-sheet p-6 text-center shadow-sheet animate-pop">
-        <p className="text-[19px] font-semibold">{title}</p>
+        <p className="font-display text-[24px] font-bold leading-tight">{title}</p>
         <div className="caption mt-2 text-[14px]">{body}</div>
-        {error && <p role="alert" className="mt-3 text-[14px] text-owe">{error}</p>}
+        {error && <p role="alert" className="mt-3 text-[14px] text-danger">{error}</p>}
         <div className="flex gap-2 mt-5">
-          <button className="btn-soft flex-1" onClick={onCancel} disabled={busy}>Cancel</button>
-          <button className={`btn flex-1 text-white ${destructive ? 'bg-owe' : 'bg-ink'}`} onClick={go} disabled={busy}>
+          <button autoFocus className="btn-soft flex-1" onClick={onCancel} disabled={busy}>Cancel</button>
+          <button className={`btn flex-1 text-white ${destructive ? 'bg-danger' : 'bg-ink'}`} onClick={go} disabled={busy}>
             {busy ? 'Working…' : confirmLabel}
           </button>
         </div>

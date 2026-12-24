@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useApp } from '@/components/app-context';
-import { LargeTitle } from '@/components/shell';
+import { Page, PageTitle } from '@/components/shell';
 import { Avatar, Empty, Icon, Money } from '@/components/ui';
 import { balancesWith, debtBetween, type Debt } from '@/lib/money';
 import { coverClass } from '@/lib/types';
@@ -32,13 +32,10 @@ export default function Friends() {
   }, [people, groups, debtsByGroup, me.id]);
 
   return (
-    <>
-      <LargeTitle title="Friends" />
-      <div className="px-5 lg:px-10 mt-3 max-w-2xl">
+    <Page>
+      <PageTitle title="Friends" />
         {friends.length === 0 ? (
-          <div className="bg-white rounded-tile">
-            <Empty emoji="👋" title="No friends here yet" body="Anyone who joins one of your groups shows up here with your balance across all groups." />
-          </div>
+          <Empty mood="hello" title="Just you and Penny" body="Anyone in a group with you shows up here, with where you stand across all of them." />
         ) : (
           <div className="list">
             {friends.map(({ p, total, byGroup }) => (
@@ -46,9 +43,9 @@ export default function Friends() {
                 <button className="list-row w-full text-left" onClick={() => setOpen(open === p.id ? null : p.id)} aria-expanded={open === p.id}>
                   <Avatar p={p} size={42} />
                   <div className="flex-1 min-w-0">
-                    <p className="text-[16px] font-medium truncate">{p.full_name}</p>
-                    {total.length === 0 ? <p className="caption">settled up</p> : total.map(([c, v]) => (
-                      <p key={c} className={`text-[13px] ${v > 0 ? 'text-owed' : 'text-owe'}`}>
+                    <p className="text-[16px] font-semibold truncate">{p.full_name}</p>
+                    {total.length === 0 ? <p className="caption">all square</p> : total.map(([c, v]) => (
+                      <p key={c} className={`text-[14px] ${v > 0 ? '' : 'text-owe'}`}>
                         {v > 0 ? 'owes you' : 'you owe'} <Money cents={Math.abs(v)} currency={c} tone="plain" className="font-semibold" />
                       </p>
                     ))}
@@ -56,13 +53,13 @@ export default function Friends() {
                   {byGroup.length > 0 && <Icon name="chevron" size={18} className={`text-sub transition-transform ${open === p.id ? 'rotate-90' : ''}`} />}
                 </button>
                 {open === p.id && byGroup.length > 0 && (
-                  <div className="bg-fill/50 px-4 pb-3 pt-1 space-y-1 animate-fade">
+                  <div className="px-4 pb-3 space-y-1 animate-fade">
                     {byGroup.map((b, i) => (
                       <div key={i} className="flex items-center gap-3 py-1.5">
-                        <span className={`w-7 h-7 rounded-lg grid place-items-center text-[14px] ${coverClass[b.g.color]}`}>{b.g.emoji}</span>
-                        <Link href={`/groups/${b.g.id}`} className="flex-1 truncate text-[14px]">{b.g.name}</Link>
-                        <Money cents={b.v} currency={b.cur} className="text-[14px] font-semibold" />
-                        {b.debt && <button onClick={() => openSettle({ groupId: b.g.id, debt: b.debt })} className="h-7 px-3 rounded-full bg-white text-[12px] font-semibold">Settle</button>}
+                        <span className={`w-8 h-8 rounded-[10px] ml-1 grid place-items-center text-[15px] shrink-0 ${coverClass[b.g.color]}`}>{b.g.emoji}</span>
+                        <Link href={`/groups/${b.g.id}`} className="flex-1 min-w-0 truncate h-11 leading-[44px] text-[15px]">{b.g.name}</Link>
+                        <span className={`text-[15px] ${b.v < 0 ? 'text-owe' : ''}`}><span className="caption">{b.v < 0 ? 'you owe ' : 'owes you '}</span><Money cents={Math.abs(b.v)} currency={b.cur} tone="plain" className="font-semibold" /></span>
+                        {b.debt && <button onClick={() => openSettle({ groupId: b.g.id, debt: b.debt! })} className="pill bg-fill">Settle</button>}
                       </div>
                     ))}
                   </div>
@@ -71,7 +68,6 @@ export default function Friends() {
             ))}
           </div>
         )}
-      </div>
-    </>
+    </Page>
   );
 }

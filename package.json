@@ -11,6 +11,8 @@
     "dev:sample": "NEXT_PUBLIC_FAKE_DATA=1 next dev -p 3102"
   },
   "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource-variable/gabarito": "^5.3.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "next": "^15.5.29",

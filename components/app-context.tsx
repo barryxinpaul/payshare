@@ -6,9 +6,10 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 import { getLedger, getMyGroups } from '@/lib/data';
 import { groupDebts, type Debt } from '@/lib/money';
 import type { Expense, Group, Payment, Profile } from '@/lib/types';
+import { Penny } from './penny';
 
 type Composer = { groupId?: string; expense?: Expense } | null;
-type Settle = { groupId?: string; debt?: Debt } | null;
+type Settle = { groupId: string; debt: Debt } | null;
 
 type Ctx = {
   me: Profile;
@@ -24,7 +25,7 @@ type Ctx = {
   openComposer: (c?: { groupId?: string; expense?: Expense }) => void;
   closeComposer: () => void;
   settle: Settle;
-  openSettle: (s?: { groupId?: string; debt?: Debt }) => void;
+  openSettle: (s: { groupId: string; debt: Debt }) => void;
   closeSettle: () => void;
 };
 
@@ -102,14 +103,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-dvh grid place-items-center px-6">
         <div className="max-w-md text-center">
-          <div className="text-[44px]">🔌</div>
-          <p className="mt-3 text-[17px] font-semibold">payshare couldn’t load your data</p>
+          <Penny mood="staring" className="w-40 mx-auto" />
+          <p className="mt-6 font-display text-[24px] font-bold">payshare couldn’t load your data</p>
           <p className="caption mt-2">
             {missingTables
               ? 'The database tables are missing. Run supabase/schema.sql in the Supabase SQL Editor, then try again.'
               : 'Check that the Supabase URL and key in Vercel are correct and the Supabase project isn’t paused.'}
           </p>
-          <pre className="mt-4 text-left text-[12px] bg-white rounded-xl p-3 whitespace-pre-wrap break-words text-owe">{loadError}</pre>
+          <pre className="mt-4 text-left text-[12px] bg-white rounded-xl p-3 whitespace-pre-wrap break-words text-danger">{loadError}</pre>
           <div className="mt-5 flex gap-2 justify-center">
             <button className="btn-ink" onClick={() => { setLoading(true); refresh(); }}>Try again</button>
             <button className="btn-soft" onClick={async () => { await sb.auth.signOut(); router.replace('/'); }}>Sign out</button>
@@ -120,14 +121,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }
 
   if (!me) {
-    return <div className="min-h-dvh grid place-items-center"><span className="h-6 w-6 rounded-full border-2 border-hair border-t-ink animate-spin" /></div>;
+    return <div className="min-h-dvh grid place-items-center" role="status" aria-label="Loading"><Penny mood="asleep" className="w-28 opacity-60" /></div>;
   }
 
   return (
     <AppCtx.Provider value={{
       me, groups, expenses, payments, debtsByGroup, people, loading, refresh,
       composer, openComposer: (c) => setComposer(c ?? {}), closeComposer: () => setComposer(null),
-      settle, openSettle: (s) => setSettle(s ?? {}), closeSettle: () => setSettle(null),
+      settle, openSettle: setSettle, closeSettle: () => setSettle(null),
     }}>
       {children}
     </AppCtx.Provider>

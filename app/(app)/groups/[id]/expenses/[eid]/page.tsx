@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { useApp } from '@/components/app-context';
+import { Page } from '@/components/shell';
 import { Avatar, Empty, Icon, Spinner, useToast } from '@/components/ui';
 import { firstName, getComments, receiptUrl, timeAgo } from '@/lib/data';
 import { formatMoney, toCents } from '@/lib/money';
@@ -33,7 +34,7 @@ export default function ExpensePage() {
   useEffect(() => { getComments(sb, eid).then(setComments).catch(() => {}); }, [eid, sb]);
 
   if (loading) return <Spinner />;
-  if (!e || !group) return <Empty emoji="🧾" title="Expense not found" body="It may have been deleted."><Link href={`/groups/${id}`} className="btn-soft">Back to group</Link></Empty>;
+  if (!e || !group) return <Empty mood="staring" title="No such expense" body="It was probably deleted."><Link href={`/groups/${id}`} className="btn-soft">Back to group</Link></Empty>;
 
   const name = (uid: string) => (uid === me.id ? 'You' : people.get(uid)?.full_name ?? 'Former member');
 
@@ -57,26 +58,22 @@ export default function ExpensePage() {
   }
 
   return (
-    <div className="max-w-2xl lg:px-10 lg:pt-8">
-      <section className={`${coverClass[group.color]} lg:rounded-tile px-5 pt-5 pb-7`}>
-        <div className="flex items-center justify-between">
-          <Link href={`/groups/${id}`} className="inline-flex items-center -ml-1.5 text-[17px] text-ink/70"><Icon name="back" size={22} /> {group.name}</Link>
-          <button onClick={() => openComposer({ groupId: id, expense: e })} className="h-9 px-4 rounded-full bg-white/70 text-[15px] font-medium">Edit</button>
-        </div>
-        <div className="mt-5 flex items-start gap-4">
-          <span className="h-16 w-16 rounded-2xl bg-white/70 grid place-items-center text-[32px] shrink-0">{categoryEmoji(e.category)}</span>
-          <div className="min-w-0">
-            <h1 className="text-[24px] font-bold tracking-tight leading-tight">{e.description}</h1>
-            <p className="num text-[38px] font-semibold leading-tight mt-1">{formatMoney(toCents(e.amount), e.currency)}</p>
-            <p className="text-[14px] text-ink/60 mt-1">
-              {new Date(e.spent_on + 'T12:00:00').toLocaleDateString('en-CA', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' })}
-            </p>
-          </div>
-        </div>
-      </section>
+    <Page>
+      <div className="flex items-center justify-between pt-3 lg:pt-12">
+        <Link href={`/groups/${id}`} className="inline-flex items-center h-11 -ml-1.5 text-[16px] text-sub min-w-0"><Icon name="back" size={22} /> <span className="truncate">{group.name}</span></Link>
+        <button onClick={() => openComposer({ groupId: id, expense: e })} className="pill bg-fill">Edit</button>
+      </div>
+      <header className="mt-4">
+        <span aria-hidden className={`w-14 h-14 rounded-2xl grid place-items-center text-[28px] ${coverClass[group.color]}`}>{categoryEmoji(e.category)}</span>
+        <h1 className="mt-4 text-[20px] font-semibold leading-tight break-words">{e.description}</h1>
+        <p className="big num text-[52px] font-bold mt-1.5">{formatMoney(toCents(e.amount), e.currency)}</p>
+        <p className="caption mt-2">
+          {new Date(e.spent_on + 'T12:00:00').toLocaleDateString('en-CA', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' })}
+        </p>
+      </header>
 
-      <div className="px-5 lg:px-0">
-        <p className="section-title px-1">{name(e.paid_by)} paid <span className="num">{formatMoney(toCents(e.amount), e.currency)}</span>. {SPLIT_LABEL[e.split_type]}.</p>
+      <div>
+        <p className="section-title">{name(e.paid_by)} paid <span className="num">{formatMoney(toCents(e.amount), e.currency)}</span>. {SPLIT_LABEL[e.split_type]}.</p>
         <div className="list">
           {e.splits.map((s) => (
             <div key={s.user_id} className="list-row">
@@ -89,13 +86,13 @@ export default function ExpensePage() {
 
         {e.split_type === 'itemized' && e.split_meta?.items && (
           <>
-            <p className="section-title px-1">Receipt items</p>
+            <p className="section-title">Receipt items</p>
             <div className="list">
               {e.split_meta.items.filter((it) => Number(it.price) > 0).map((it, i) => (
                 <div key={i} className="list-row">
                   <div className="flex-1 min-w-0">
                     <p className="truncate">{it.name || `Item ${i + 1}`}</p>
-                    <p className="caption truncate">{it.user_ids.map((u) => u === me.id ? 'You' : firstName(people.get(u))).join(', ')}</p>
+                    <p className="caption truncate">{it.user_ids.map((u) => u === me.id ? 'You' : people.has(u) ? firstName(people.get(u)) : 'Former member').join(', ')}</p>
                   </div>
                   <span className="num">{formatMoney(toCents(it.price), e.currency)}</span>
                 </div>
@@ -104,20 +101,20 @@ export default function ExpensePage() {
           </>
         )}
 
-        {e.notes && (<><p className="section-title px-1">Notes</p><div className="list"><p className="list-row whitespace-pre-wrap">{e.notes}</p></div></>)}
+        {e.notes && (<><p className="section-title">Notes</p><div className="list"><p className="list-row whitespace-pre-wrap">{e.notes}</p></div></>)}
 
         {e.receipt_path && (
           <>
-            <p className="section-title px-1">Receipt</p>
+            <p className="section-title">Receipt</p>
             {receipt ? (
-              <button onClick={() => setZoom(true)} className="block w-full bg-white rounded-2xl p-2">
+              <button onClick={() => setZoom(true)} aria-label="See the whole receipt" className="block w-full bg-white rounded-2xl p-2">
                 <img src={receipt} alt={`Receipt for ${e.description}`} className="w-full max-h-80 object-cover rounded-xl" />
               </button>
             ) : <div className="bg-white rounded-2xl h-40 animate-pulse" />}
           </>
         )}
 
-        <p className="section-title px-1">Comments</p>
+        <p className="section-title">Comments</p>
         <div className="list">
           {comments.map((c) => (
             <div key={c.id} className="list-row items-start">
@@ -130,8 +127,8 @@ export default function ExpensePage() {
           ))}
           <form onSubmit={post} className="flex items-center gap-2 px-3 py-2">
             <input value={draft} onChange={(ev) => setDraft(ev.target.value)} placeholder="Add a comment" maxLength={1000}
-              className="flex-1 h-10 bg-fill rounded-full px-4 outline-none text-[15px]" aria-label="Comment" />
-            <button aria-label="Post comment" disabled={!draft.trim()} className="h-10 w-10 rounded-full bg-ink text-white grid place-items-center disabled:opacity-30"><Icon name="send" size={18} stroke={2.2} /></button>
+              className="flex-1 h-11 bg-fill rounded-full px-4 outline-none text-[16px]" aria-label="Comment" />
+            <button aria-label="Post comment" disabled={!draft.trim()} className="h-11 w-11 rounded-full bg-ink text-white grid place-items-center disabled:opacity-30"><Icon name="send" size={18} stroke={2.2} /></button>
           </form>
         </div>
 
@@ -144,11 +141,11 @@ export default function ExpensePage() {
               <p className="caption mt-1">Balances update for everyone in the group.</p>
               <div className="flex gap-2 mt-3">
                 <button className="btn-soft flex-1" onClick={() => setConfirmDelete(false)}>Cancel</button>
-                <button className="btn flex-1 bg-owe text-white" onClick={del}>Delete</button>
+                <button className="btn flex-1 bg-danger text-white" onClick={del}>Delete</button>
               </div>
             </div>
           ) : (
-            <button className="list w-full list-row text-owe justify-center" onClick={() => setConfirmDelete(true)}><Icon name="trash" size={18} />Delete expense</button>
+            <button className="list w-full list-row text-danger justify-center" onClick={() => setConfirmDelete(true)}><Icon name="trash" size={18} />Delete expense</button>
           )}
         </div>
       </div>
@@ -158,6 +155,6 @@ export default function ExpensePage() {
           <img src={receipt} alt="" className="max-h-full max-w-full rounded-lg" />
         </div>
       )}
-    </div>
+    </Page>
   );
 }

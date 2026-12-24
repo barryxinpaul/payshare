@@ -25,7 +25,7 @@ export const amountText = (cents: Cents, currency: string) => fromCents(cents).t
  * The result only ever has digits and at most one dot.
  */
 export function typedAmount(raw: string, currency = ''): string {
-  const s = raw.replace(/[^0-9.,]/g, '');
+  const s = raw.replace(/[^0-9.,]/g, '').replace(/^0+(?=[0-9])/, '');
   const seps = s.replace(/[0-9]/g, '');
   if (!seps) return s;
   const digits = (x: string) => x.replace(/[^0-9]/g, '');
