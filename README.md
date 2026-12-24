@@ -55,4 +55,4 @@ Next.js, Supabase (database, sign-in and photo storage) and Tailwind CSS, hosted
 - `npm run test:db` checks who can read and write what, on a throwaway Postgres 16. It never touches a Supabase project.
 - `python3 scripts/regressions.py` drives the running sample app through bugs that have been fixed (needs Playwright).
 
-An existing database needs `supabase/hardening.sql` run once in the Supabase SQL Editor. `schema.sql` already includes it.
+`supabase/hardening.sql` tightens database access rules. Run it once in the Supabase SQL Editor on an existing database. `schema.sql` already includes it.

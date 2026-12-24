@@ -2,7 +2,6 @@
 # Runs the access tests on a throwaway Postgres 16 that only listens on a local socket.
 # It never reads .env and has no way to reach a Supabase project.
 #   supabase/tests/run.sh            the schema as it is now, and an existing database upgraded with hardening.sql
-#   supabase/tests/run.sh before     the schema before hardening.sql, to see what it fixes
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 bin="${PGBIN:-/usr/lib/postgresql/16/bin}"
