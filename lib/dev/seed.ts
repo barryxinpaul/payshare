@@ -40,7 +40,7 @@ function friends(): Db {
   group('g-flat', 'Flat 3B', '🏠', 'moss', ['u-nora', 'u-priya'], 90);
   group('g-soup', 'Soup club', '🍜', 'peach', ['u-nora', 'u-maya', 'u-theo'], 60);
   spend('g-cabin', 'Cabin, two nights', 'stay', 48000, 'u-maya', all, 6);
-  spend('g-cabin', 'Lift tickets', 'fun', 31200, 'u-nora', all, 5);
+  spend('g-cabin', 'Lift tickets', 'fun', 31200, 'u-theo', all, 5);
   spend('g-cabin', 'Groceries', 'groceries', 13765, 'u-theo', all, 5);
   spend('g-cabin', 'Gas', 'gas', 6240, 'u-nora', all, 4);
   spend('g-cabin', 'Fondue night', 'food', 18420, 'u-maya', all, 4);
