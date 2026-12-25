@@ -74,7 +74,21 @@ def undo_payment(p):
     p.get_by_role('button', name='Undo').click(); p.get_by_role('button', name='Pay Maya').wait_for()
 
 
-CASES = [(email_in_the_box, 'friends'), (undo_payment, 'friends'), (typing_starts, 'friends'), (comma_decimal, 'friends'), (big_ledger, 'busy'), (right_currency, 'currencies'), (no_ghost_yen, 'currencies'), (left_group, 'left')]
+def late_joiner_owes_nothing(p):
+    """Fixing a typo in an old by-shares expense doesn't charge someone who joined the group later."""
+    p.evaluate("""() => {
+      const d = JSON.parse(localStorage.getItem('payshare-fake-db'));
+      const e = d.expenses.find((x) => x.description === 'Internet'); e.split_type = 'shares'; e.split_meta = { shares: {} };
+      d.group_members.push({ group_id: e.group_id, user_id: 'u-theo', archived_at: null });
+      localStorage.setItem('payshare-fake-db', JSON.stringify(d));
+    }""")
+    p.goto(a.base + '/groups/g-flat/expenses/e-6'); p.get_by_role('button', name='Edit').click()
+    d = p.get_by_role('dialog'); d.get_by_label('What was it for?').fill('Internet, May'); d.get_by_role('button', name='Save changes').click(); d.wait_for(state='detached')
+    owed = p.evaluate("() => JSON.parse(localStorage.getItem('payshare-fake-db')).expense_splits.filter((s) => s.expense_id === 'e-6').map((s) => [s.user_id, s.owed]).sort()")
+    assert owed == [['u-nora', 35], ['u-priya', 35]], f'the split became {owed}'
+
+
+CASES = [(late_joiner_owes_nothing, 'friends'), (email_in_the_box, 'friends'), (undo_payment, 'friends'), (typing_starts, 'friends'), (comma_decimal, 'friends'), (big_ledger, 'busy'), (right_currency, 'currencies'), (no_ghost_yen, 'currencies'), (left_group, 'left')]
 failed = 0
 with sync_playwright() as pw:
     br = pw.chromium.launch(executable_path=a.chrome)

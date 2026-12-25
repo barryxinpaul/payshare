@@ -72,6 +72,8 @@ function ExpenseForm({ initialGroupId, editing, onClose }: { initialGroupId?: st
   const [exact, setExact] = useState<Record<string, string>>(meta.exact ?? {});
   const [percent, setPercent] = useState<Record<string, string>>(meta.percent ?? {});
   const [shares, setShares] = useState<Record<string, string>>(meta.shares ?? {});
+  /** One each to start with. But someone who joined after a by-shares expense was added had no part in it. */
+  const sharesOf = (id: string) => Number(shares[id] ?? (editing?.split_type === 'shares' && !editing.splits.some((s) => s.user_id === id) ? 0 : 1));
   const [items, setItems] = useState<Item[]>(meta.items?.length ? meta.items : [blank()]);
   const [notes, setNotes] = useState(editing?.notes ?? '');
   const [showNotes, setShowNotes] = useState(!!editing?.notes);
@@ -142,7 +144,7 @@ function ExpenseForm({ initialGroupId, editing, onClose }: { initialGroupId?: st
       if (mode === 'equal') return { splits: splitEqual(total, everyone.filter((id) => participants.includes(id)), currency) };
       if (mode === 'exact') return { splits: splitExact(total, Object.fromEntries(everyone.map((id) => [id, cents(exact[id])]))) };
       if (mode === 'percent') return { splits: splitPercent(total, Object.fromEntries(everyone.map((id) => [id, Number(percent[id] || 0)])), currency) };
-      if (mode === 'shares') return { splits: splitShares(total, Object.fromEntries(everyone.map((id) => [id, Number(shares[id] ?? 1)])), currency) };
+      if (mode === 'shares') return { splits: splitShares(total, Object.fromEntries(everyone.map((id) => [id, sharesOf(id)])), currency) };
       return { splits: splitItemized(total, items.map((it) => ({ name: it.name, price: cents(it.price), user_ids: eaters(it) })), currency) };
     } catch (e) {
       return { error: (e as Error).message };
@@ -167,7 +169,7 @@ function ExpenseForm({ initialGroupId, editing, onClose }: { initialGroupId?: st
       if (file) receipt_path = await uploadReceipt(sb, groupId, file);
       const split_meta: SplitMeta = mode === 'equal' ? { participants: included }
         : mode === 'exact' ? { exact } : mode === 'percent' ? { percent }
-        : mode === 'shares' ? { shares } : { items: items.filter((it) => cents(it.price) > 0).map((it) => ({ ...it, user_ids: eaters(it) })) };
+        : mode === 'shares' ? { shares: Object.fromEntries(everyone.map((id) => [id, String(sharesOf(id))])) } : { items: items.filter((it) => cents(it.price) > 0).map((it) => ({ ...it, user_ids: eaters(it) })) };
       const { error } = await sb.rpc('save_expense', {
         p_id: editing?.id ?? null,
         p_group: groupId,
@@ -400,7 +402,7 @@ function ExpenseForm({ initialGroupId, editing, onClose }: { initialGroupId?: st
                     {mode !== 'exact' && <span className="num caption">{total > 0 && shareOf(m.id) ? formatMoney(shareOf(m.id), currency) : ''}</span>}
                     {mode === 'exact' && <NumBox label={`${m.full_name} owes`} on={pad === `exact/${m.id}`} {...field(`exact/${m.id}`)} />}
                     {mode === 'percent' && <NumBox label={`${m.full_name} percent`} suffix="%" on={pad === `percent/${m.id}`} {...field(`percent/${m.id}`)} />}
-                    {mode === 'shares' && <Stepper name={m.full_name} value={Number(shares[m.id] ?? 1)} onChange={(v) => setShares({ ...shares, [m.id]: String(v) })} />}
+                    {mode === 'shares' && <Stepper name={m.full_name} value={sharesOf(m.id)} onChange={(v) => setShares({ ...shares, [m.id]: String(v) })} />}
                   </div>
                 );
               })}
